@@ -1,0 +1,825 @@
+@keyframes adjourned-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes adjourned-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.adjourned-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(8px);
+  animation: adjourned-fade-in 0.2s ease-out;
+}
+
+.adjourned-dialog {
+  position: fixed;
+  z-index: 91;
+  inset: 3vh max(16px, calc((100vw - 920px) / 2));
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  background: #121212;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  user-select: text;
+  overflow: hidden;
+  animation: adjourned-scale-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.adjourned-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #242424;
+  color: #b3b3b3;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+  padding: 8px 16px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.adjourned-dialog button:hover {
+  background: #2a2a2a;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.adjourned-dialog button:active {
+  transform: scale(0.98);
+}
+
+.adjourned-dialog button:focus-visible {
+  outline: 2px solid #1ed760;
+  outline-offset: 2px;
+}
+
+.adjourned-dialog button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.adjourned-header {
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: #151515;
+}
+
+.adjourned-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: #727272;
+}
+
+.adjourned-status {
+  color: #fb7185;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.adjourned-header h2 {
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 10px 0 4px;
+  letter-spacing: -0.02em;
+}
+
+.adjourned-header > p {
+  color: #b3b3b3;
+  font-size: 12.5px;
+  margin: 0;
+}
+
+.adjourned-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 14px;
+  font-size: 11.5px;
+  color: #727272;
+  font-family: inherit;
+}
+
+.adjourned-meta strong {
+  margin-left: 6px;
+  color: #ffffff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.adjourned-body {
+  overflow-y: auto;
+  padding: 24px 28px;
+  flex: 1;
+  min-height: 0;
+  background: #121212;
+}
+
+.adjourned-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.adjourned-kpis > div {
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  padding: 16px 20px;
+  transition: border-color 0.15s ease;
+}
+
+.adjourned-kpis > div:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.adjourned-kpis span {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: #727272;
+  font-family: inherit;
+}
+
+.adjourned-kpis strong {
+  display: block;
+  font-size: 28px;
+  font-weight: 800;
+  color: #ffffff;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.adjourned-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.adjourned-section-heading h2 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.adjourned-section-heading > span {
+  font-size: 11px;
+  color: #727272;
+  font-family: inherit;
+}
+
+.adjourned-equity {
+  color: #fbbf24 !important;
+  font-weight: 700;
+}
+
+.adjourned-table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: #181818;
+  margin-bottom: 24px;
+}
+
+.adjourned-dialog table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.adjourned-dialog th {
+  text-align: left;
+  background: #1c1c1c;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.adjourned-dialog th button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 12px 18px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-family: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #727272;
+}
+
+.adjourned-dialog th button:hover {
+  background: rgba(255, 255, 255, 0.03);
+  color: #ffffff;
+}
+
+.adjourned-dialog td {
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  vertical-align: middle;
+  color: #ffffff;
+  font-family: inherit;
+}
+
+.adjourned-dialog tr:last-child td {
+  border-bottom: 0;
+}
+
+.adjourned-dialog tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.adjourned-dialog td:not(:first-child) {
+  width: 110px;
+  text-align: center;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.adjourned-dialog td:nth-child(2) {
+  color: #1ed760;
+}
+
+.adjourned-rep-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.adjourned-rep-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.adjourned-rep-name {
+  font-weight: 700;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.adjourned-school {
+  display: block;
+  font-size: 11px;
+  margin-top: 2px;
+  color: #727272;
+  font-family: inherit;
+}
+
+.adjourned-zero {
+  background: transparent;
+}
+
+.adjourned-zero-flag {
+  display: inline-block;
+  color: #fbbf24;
+  font-size: 11.5px;
+  font-family: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.adjourned-recap {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adjourned-recap li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  transition: border-color 0.15s ease;
+}
+
+.adjourned-recap li:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.adjourned-item-number {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  color: #727272;
+  font-size: 11px;
+  font-weight: 700;
+  background: #242424;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.adjourned-recap li div {
+  flex: 1;
+  min-width: 0;
+}
+
+.adjourned-recap li div strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.adjourned-recap li div > span {
+  display: block;
+  font-size: 11px;
+  margin-top: 2px;
+  color: #727272;
+  font-family: inherit;
+}
+
+.adjourned-outcome {
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.adjourned-outcome-passed {
+  color: #1ed760;
+}
+
+.adjourned-outcome-failed {
+  color: #fb7185;
+}
+
+.adjourned-outcome-tabled {
+  color: #fbbf24;
+}
+
+.adjourned-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 16px 28px;
+  background: #151515;
+}
+
+.adjourned-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.adjourned-actions > button:nth-last-child(2) {
+  margin-left: auto;
+}
+
+.adjourned-dialog button.adjourned-primary {
+  background: #1ed760;
+  color: #000000;
+  border-color: #1ed760;
+  font-weight: 800;
+}
+
+.adjourned-dialog button.adjourned-primary:hover {
+  background: #1fdf64;
+  border-color: #1fdf64;
+  color: #000000;
+}
+
+.adjourned-dialog button.adjourned-warning {
+  background: rgba(245, 158, 11, 0.1);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
+.adjourned-dialog button.adjourned-warning:hover {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fef08a;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.adjourned-confirm {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  border-radius: 12px;
+}
+
+.adjourned-confirm > div {
+  flex: 1 1 240px;
+}
+
+.adjourned-confirm strong {
+  color: #fbbf24;
+  font-size: 13px;
+  display: block;
+}
+
+.adjourned-confirm p {
+  font-size: 11.5px;
+  margin-top: 3px;
+  color: #b3b3b3;
+}
+
+.adjourned-feedback {
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  background: rgba(30, 215, 96, 0.12);
+  border: 1px solid rgba(30, 215, 96, 0.3);
+  border-radius: 8px;
+  color: #1ed760;
+  font-size: 11.5px;
+  font-family: inherit;
+}
+
+.adjourned-empty {
+  padding: 16px;
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  color: #727272;
+  text-align: center;
+  font-size: 12px;
+}
+
+.adjourned-data-status {
+  padding: 8px 14px;
+  margin-bottom: 16px;
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  color: #b3b3b3;
+  font-size: 11.5px;
+}
+
+/* =========================================================================
+   LIGHT THEME STYLING FOR ADJOURNED MODAL
+   ========================================================================= */
+.adjourned-overlay-light,
+html.light .adjourned-overlay,
+html[data-theme="light"] .adjourned-overlay {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.adjourned-theme-light,
+html.light .adjourned-dialog,
+html[data-theme="light"] .adjourned-dialog {
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14), 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+.adjourned-theme-light .adjourned-header,
+html.light .adjourned-dialog .adjourned-header,
+html[data-theme="light"] .adjourned-dialog .adjourned-header {
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.adjourned-theme-light .adjourned-eyebrow,
+html.light .adjourned-dialog .adjourned-eyebrow,
+html[data-theme="light"] .adjourned-dialog .adjourned-eyebrow {
+  color: #64748B;
+}
+
+.adjourned-theme-light .adjourned-status,
+html.light .adjourned-dialog .adjourned-status,
+html[data-theme="light"] .adjourned-dialog .adjourned-status {
+  color: #E11D48;
+}
+
+.adjourned-theme-light .adjourned-header h2,
+html.light .adjourned-dialog .adjourned-header h2,
+html[data-theme="light"] .adjourned-dialog .adjourned-header h2 {
+  color: #0F172A;
+}
+
+.adjourned-theme-light .adjourned-header > p,
+html.light .adjourned-dialog .adjourned-header > p,
+html[data-theme="light"] .adjourned-dialog .adjourned-header > p {
+  color: #64748B;
+}
+
+.adjourned-theme-light .adjourned-meta,
+html.light .adjourned-dialog .adjourned-meta,
+html[data-theme="light"] .adjourned-dialog .adjourned-meta {
+  color: #64748B;
+}
+
+.adjourned-theme-light .adjourned-meta strong,
+html.light .adjourned-dialog .adjourned-meta strong,
+html[data-theme="light"] .adjourned-dialog .adjourned-meta strong {
+  color: #0F172A;
+}
+
+.adjourned-theme-light .adjourned-body,
+html.light .adjourned-dialog .adjourned-body,
+html[data-theme="light"] .adjourned-dialog .adjourned-body {
+  background: #FFFFFF;
+}
+
+.adjourned-theme-light .adjourned-kpis > div,
+html.light .adjourned-dialog .adjourned-kpis > div,
+html[data-theme="light"] .adjourned-dialog .adjourned-kpis > div {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+
+.adjourned-theme-light .adjourned-kpis > div:hover,
+html.light .adjourned-dialog .adjourned-kpis > div:hover,
+html[data-theme="light"] .adjourned-dialog .adjourned-kpis > div:hover {
+  border-color: #CBD5E1;
+}
+
+.adjourned-theme-light .adjourned-kpis span,
+html.light .adjourned-dialog .adjourned-kpis span,
+html[data-theme="light"] .adjourned-dialog .adjourned-kpis span {
+  color: #64748B;
+}
+
+.adjourned-theme-light .adjourned-kpis strong,
+html.light .adjourned-dialog .adjourned-kpis strong,
+html[data-theme="light"] .adjourned-dialog .adjourned-kpis strong {
+  color: #0F172A;
+}
+
+.adjourned-theme-light .adjourned-section-heading h2,
+html.light .adjourned-dialog .adjourned-section-heading h2,
+html[data-theme="light"] .adjourned-dialog .adjourned-section-heading h2 {
+  color: #0F172A;
+}
+
+.adjourned-theme-light .adjourned-section-heading > span,
+html.light .adjourned-dialog .adjourned-section-heading > span,
+html[data-theme="light"] .adjourned-dialog .adjourned-section-heading > span {
+  color: #64748B;
+}
+
+.adjourned-theme-light .adjourned-table-wrap,
+html.light .adjourned-dialog .adjourned-table-wrap,
+html[data-theme="light"] .adjourned-dialog .adjourned-table-wrap {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+}
+
+.adjourned-theme-light th,
+html.light .adjourned-dialog th,
+html[data-theme="light"] .adjourned-dialog th {
+  background: #F1F5F9;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.adjourned-theme-light th button,
+html.light .adjourned-dialog th button,
+html[data-theme="light"] .adjourned-dialog th button {
+  color: #475569;
+}
+
+.adjourned-theme-light td,
+html.light .adjourned-dialog td,
+html[data-theme="light"] .adjourned-dialog td {
+  border-bottom: 1px solid #F1F5F9;
+  color: #0F172A;
+}
+
+.adjourned-theme-light tr:hover td,
+html.light .adjourned-dialog tr:hover td,
+html[data-theme="light"] .adjourned-dialog tr:hover td {
+  background: #F8FAFC;
+}
+
+.adjourned-theme-light td:nth-child(2),
+html.light .adjourned-dialog td:nth-child(2),
+html[data-theme="light"] .adjourned-dialog td:nth-child(2) {
+  color: #059669;
+}
+
+.adjourned-theme-light .adjourned-rep-name,
+html.light .adjourned-dialog .adjourned-rep-name,
+html[data-theme="light"] .adjourned-dialog .adjourned-rep-name {
+  color: #0F172A;
+}
+
+.adjourned-theme-light .adjourned-school,
+html.light .adjourned-dialog .adjourned-school,
+html[data-theme="light"] .adjourned-dialog .adjourned-school {
+  color: #64748B;
+}
+
+.adjourned-theme-light .adjourned-recap li,
+html.light .adjourned-dialog .adjourned-recap li,
+html[data-theme="light"] .adjourned-dialog .adjourned-recap li {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+
+.adjourned-theme-light .adjourned-recap li:hover,
+html.light .adjourned-dialog .adjourned-recap li:hover,
+html[data-theme="light"] .adjourned-dialog .adjourned-recap li:hover {
+  border-color: #CBD5E1;
+}
+
+.adjourned-theme-light .adjourned-item-number,
+html.light .adjourned-dialog .adjourned-item-number,
+html[data-theme="light"] .adjourned-dialog .adjourned-item-number {
+  background: #E2E8F0;
+  color: #475569;
+}
+
+.adjourned-theme-light .adjourned-recap li div strong,
+html.light .adjourned-dialog .adjourned-recap li div strong,
+html[data-theme="light"] .adjourned-dialog .adjourned-recap li div strong {
+  color: #0F172A;
+}
+
+.adjourned-theme-light .adjourned-recap li div > span,
+html.light .adjourned-dialog .adjourned-recap li div > span,
+html[data-theme="light"] .adjourned-dialog .adjourned-recap li div > span {
+  color: #64748B;
+}
+
+.adjourned-theme-light .adjourned-outcome-passed,
+html.light .adjourned-dialog .adjourned-outcome-passed,
+html[data-theme="light"] .adjourned-dialog .adjourned-outcome-passed {
+  color: #059669;
+}
+
+.adjourned-theme-light .adjourned-outcome-failed,
+html.light .adjourned-dialog .adjourned-outcome-failed,
+html[data-theme="light"] .adjourned-dialog .adjourned-outcome-failed {
+  color: #E11D48;
+}
+
+.adjourned-theme-light .adjourned-outcome-tabled,
+html.light .adjourned-dialog .adjourned-outcome-tabled,
+html[data-theme="light"] .adjourned-dialog .adjourned-outcome-tabled {
+  color: #D97706;
+}
+
+.adjourned-theme-light button,
+html.light .adjourned-dialog button,
+html[data-theme="light"] .adjourned-dialog button {
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+}
+
+.adjourned-theme-light button:hover,
+html.light .adjourned-dialog button:hover,
+html[data-theme="light"] .adjourned-dialog button:hover {
+  background: #E2E8F0;
+  color: #0F172A;
+  border-color: #94A3B8;
+}
+
+.adjourned-theme-light button.adjourned-primary,
+html.light .adjourned-dialog button.adjourned-primary,
+html[data-theme="light"] .adjourned-dialog button.adjourned-primary {
+  background: #10B981;
+  color: #FFFFFF;
+  border-color: #10B981;
+}
+
+.adjourned-theme-light button.adjourned-primary:hover,
+html.light .adjourned-dialog button.adjourned-primary:hover,
+html[data-theme="light"] .adjourned-dialog button.adjourned-primary {
+  background: #059669;
+  border-color: #059669;
+  color: #FFFFFF;
+}
+
+.adjourned-theme-light button.adjourned-warning,
+html.light .adjourned-dialog button.adjourned-warning,
+html[data-theme="light"] .adjourned-dialog button.adjourned-warning {
+  background: #FEF3C7;
+  color: #B45309;
+  border-color: #FCD34D;
+}
+
+.adjourned-theme-light button.adjourned-warning:hover,
+html.light .adjourned-dialog button.adjourned-warning:hover,
+html[data-theme="light"] .adjourned-dialog button.adjourned-warning {
+  background: #FDE68A;
+  color: #92400E;
+}
+
+.adjourned-theme-light .adjourned-footer,
+html.light .adjourned-dialog .adjourned-footer,
+html[data-theme="light"] .adjourned-dialog .adjourned-footer {
+  background: #F8FAFC;
+  border-top: 1px solid #E2E8F0;
+}
+
+.adjourned-theme-light .adjourned-confirm,
+html.light .adjourned-dialog .adjourned-confirm,
+html[data-theme="light"] .adjourned-dialog .adjourned-confirm {
+  background: #FFFBEB;
+  border: 1px solid #FCD34D;
+}
+
+.adjourned-theme-light .adjourned-confirm strong,
+html.light .adjourned-dialog .adjourned-confirm strong,
+html[data-theme="light"] .adjourned-dialog .adjourned-confirm strong {
+  color: #B45309;
+}
+
+.adjourned-theme-light .adjourned-confirm p,
+html.light .adjourned-dialog .adjourned-confirm p,
+html[data-theme="light"] .adjourned-dialog .adjourned-confirm p {
+  color: #78350F;
+}
+
+.adjourned-theme-light .adjourned-empty,
+html.light .adjourned-dialog .adjourned-empty,
+html[data-theme="light"] .adjourned-dialog .adjourned-empty {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #64748B;
+}
+
+.adjourned-theme-light .adjourned-data-status,
+html.light .adjourned-dialog .adjourned-data-status,
+html[data-theme="light"] .adjourned-dialog .adjourned-data-status {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #64748B;
+}
+
+@media (max-width: 640px) {
+  .adjourned-dialog { inset: 8px; }
+  .adjourned-header, .adjourned-body, .adjourned-footer { padding: 16px; }
+  .adjourned-header h2 { font-size: 20px; }
+  .adjourned-kpis { gap: 8px; }
+  .adjourned-kpis > div { padding: 12px; }
+  .adjourned-kpis strong { font-size: 22px; }
+  .adjourned-kpis span { font-size: 9px; }
+  .adjourned-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .adjourned-actions > button:nth-last-child(2) { margin-left: 0; }
+  .adjourned-dialog .adjourned-actions button { padding: 9px 8px; font-size: 10px; }
+  .adjourned-action-detail { display: none; }
+}

@@ -3,17 +3,15 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   Share2, 
-  Lock, 
   AlertCircle,
-  Users,
   FileEdit,
   Search,
   Mic,
   ChevronUp,
   ChevronDown,
-  History,
-  CheckCircle2
+  History
 } from 'lucide-react';
+import { useTheme } from '../lib/theme';
 import { chamberService } from '../lib/chamberService';
 import { 
   supabase,
@@ -35,6 +33,8 @@ import { BetterPOLoader } from '../components/BetterPOLoader';
 export const SpectatorBoard: React.FC = () => {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
+  const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
 
   // Core Realtime Chamber State
   const [room, setRoom] = useState<Room | null>(null);
@@ -62,6 +62,7 @@ export const SpectatorBoard: React.FC = () => {
   const [timerIsRunning, setTimerIsRunning] = useState<boolean>(false);
   const [timerMode, setTimerMode] = useState<TimerMode>('speech');
   const [timerQuestionerName, setTimerQuestionerName] = useState<string | null>(null);
+  const activeQuestionerName = timerQuestionerName;
 
   // Copied link toast indicator
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
@@ -147,8 +148,26 @@ export const SpectatorBoard: React.FC = () => {
           setTimerDuration(data.duration);
           setTimerIsRunning(data.is_running);
           setTimerMode(data.mode);
-          if (data.questioner_name !== undefined) {
+          if (data.mode !== 'question' && data.mode !== 'dq') {
+            setTimerQuestionerName(null);
+          } else if (data.questioner_name !== undefined) {
             setTimerQuestionerName(data.questioner_name);
+          }
+          if (data.speaker_id !== undefined) {
+            setRoom((prev) => prev ? { ...prev, current_speaker_id: data.speaker_id } : prev);
+          }
+          if (data.active_bill_id !== undefined || data.current_legislation !== undefined) {
+            setRoom((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    active_bill_id: data.active_bill_id !== undefined ? (data.active_bill_id ?? null) : prev.active_bill_id,
+                    current_legislation: (data.current_legislation ?? prev.current_legislation) || '',
+                    current_speaker_id: data.speaker_id !== undefined ? data.speaker_id : null,
+                  }
+                : prev
+            );
+            refreshData(false);
           }
         }
       }
@@ -160,7 +179,12 @@ export const SpectatorBoard: React.FC = () => {
     if (isSupabaseConfigured && supabase) {
       subChannel = supabase.channel(`timer_${code}`);
       subChannel
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => {
+          refreshData(false);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'bills' }, () => {
+          refreshData(false);
+        })
         .on('broadcast', { event: 'timer_ping' }, ({ payload }: { payload: any }) => {
           const data = payload as TimerBroadcastPayload;
           if (data && data.room_code === code) {
@@ -168,8 +192,26 @@ export const SpectatorBoard: React.FC = () => {
             setTimerDuration(data.duration);
             setTimerIsRunning(data.is_running);
             setTimerMode(data.mode);
-            if (data.questioner_name !== undefined) {
+            if (data.mode !== 'question' && data.mode !== 'dq') {
+              setTimerQuestionerName(null);
+            } else if (data.questioner_name !== undefined) {
               setTimerQuestionerName(data.questioner_name);
+            }
+            if (data.speaker_id !== undefined) {
+              setRoom((prev) => prev ? { ...prev, current_speaker_id: data.speaker_id } : prev);
+            }
+            if (data.active_bill_id !== undefined || data.current_legislation !== undefined) {
+              setRoom((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      active_bill_id: data.active_bill_id !== undefined ? (data.active_bill_id ?? null) : prev.active_bill_id,
+                      current_legislation: (data.current_legislation ?? prev.current_legislation) || '',
+                      current_speaker_id: data.speaker_id !== undefined ? data.speaker_id : null,
+                    }
+                  : prev
+              );
+              refreshData(false);
             }
           }
         })
@@ -189,12 +231,12 @@ export const SpectatorBoard: React.FC = () => {
 
   // Local 1-second countdown ticking smoothly between 4s poll fetches
   useEffect(() => {
-    if (!timerIsRunning) return;
+    if (!timerIsRunning || room?.status === 'adjourned') return;
     const tick = setInterval(() => {
       setTimerSecondsLeft((prev) => prev - 1);
     }, 1000);
     return () => clearInterval(tick);
-  }, [timerIsRunning]);
+  }, [timerIsRunning, room?.status]);
 
   // Handle claiming a senator identity
   const handleClaimSenator = (id: string | null) => {
@@ -217,8 +259,10 @@ export const SpectatorBoard: React.FC = () => {
 
   // Active Bill & Speaker Resolution
   const activeBill = useMemo(() => {
-    if (!room?.active_bill_id) return null;
-    return bills.find((b) => b.id === room.active_bill_id) || null;
+    if (!room?.active_bill_id) {
+      return bills.find((b) => b.status === 'active') || null;
+    }
+    return bills.find((b) => b.id === room.active_bill_id) || bills.find((b) => b.status === 'active') || null;
   }, [room?.active_bill_id, bills]);
 
   const activeSpeaker = useMemo(() => {
@@ -226,45 +270,22 @@ export const SpectatorBoard: React.FC = () => {
     return representatives.find((r) => r.id === room.current_speaker_id) || null;
   }, [room?.current_speaker_id, representatives]);
 
+  // Chamber Recess state
+  const isRecess = useMemo(() => {
+    return timerMode === 'recess' || room?.status === 'recess';
+  }, [timerMode, room?.status]);
+
+  // Speaker resolution (the one currently recognized on the floor)
+  const displaySpeaker = useMemo(() => {
+    if (isRecess) return null;
+    return activeSpeaker;
+  }, [activeSpeaker, isRecess]);
+
   // Cross-examination & Questioning state
   const isBeingQuestioned = useMemo(() => {
-    return (timerMode === 'question' || timerMode === 'dq') && (timerIsRunning || timerSecondsLeft > 0);
-  }, [timerMode, timerIsRunning, timerSecondsLeft]);
-
-  // Fallback to recent round events if spectator page loads mid-questioning
-  const latestQuestionEvent = useMemo(() => {
-    return roundEvents.find((e) => e.event_type === 'question') || null;
-  }, [roundEvents]);
-
-  const activeQuestionerName = useMemo(() => {
-    if (timerQuestionerName) return timerQuestionerName;
-    if (isBeingQuestioned && latestQuestionEvent) {
-      return latestQuestionEvent.representative_name;
-    }
-    return null;
-  }, [timerQuestionerName, isBeingQuestioned, latestQuestionEvent]);
-
-  // Speaker resolution (the one on the floor who spoke / is being questioned)
-  const displaySpeaker = useMemo(() => {
-    if (activeSpeaker) return activeSpeaker;
-    const lastSpeech = roundEvents.find((e) => e.event_type.startsWith('speech_'));
-    if (lastSpeech) {
-      const rep = representatives.find((r) => r.id === lastSpeech.representative_id);
-      return rep || { name: lastSpeech.representative_name };
-    }
-    return null;
-  }, [activeSpeaker, roundEvents, representatives]);
-
-  // Quorum Calculations
-  const quorumStats = useMemo(() => {
-    const active = representatives.filter((r) => r.active !== false);
-    const present = active.filter((r) => r.is_present !== false).length;
-    const total = active.length;
-    const simpleMajority = Math.floor(present / 2) + 1;
-    const twoThirdsMajority = Math.ceil((2 * present) / 3);
-    const isQuorumMet = present >= Math.floor(total / 2) + 1;
-    return { total, present, simpleMajority, twoThirdsMajority, isQuorumMet };
-  }, [representatives]);
+    if (isRecess || !displaySpeaker) return false;
+    return timerMode === 'question' || timerMode === 'dq';
+  }, [timerMode, isRecess, displaySpeaker]);
 
   // Real-time Speech Analysis: Computes exact speech numbers (1st Neg, 2nd Neg, etc.) based on actual speeches given
   const speechAnalysis = useMemo(() => {
@@ -272,7 +293,7 @@ export const SpectatorBoard: React.FC = () => {
   }, [roundEvents, activeBill?.id]);
 
   // Current Speech Designation for the active speaker on the floor
-  const currentSpeechText = useMemo(() => {
+  const currentSpeechInfo = useMemo(() => {
     if (!displaySpeaker) return null;
     const speakerId = 'id' in displaySpeaker ? (displaySpeaker as { id?: string }).id : null;
     if (speechAnalysis.speeches.length > 0) {
@@ -280,12 +301,18 @@ export const SpectatorBoard: React.FC = () => {
         const speakerSpeech = [...speechAnalysis.speeches].reverse().find(
           (s) => s.representativeId === speakerId
         );
-        if (speakerSpeech) return speakerSpeech.fullLabel;
+        if (speakerSpeech) return speakerSpeech;
       }
-      return speechAnalysis.speeches[speechAnalysis.speeches.length - 1].fullLabel;
+      return speechAnalysis.speeches[speechAnalysis.speeches.length - 1];
     }
-    return 'Speech #1: Authorship (Affirmative)';
+    return {
+      fullLabel: 'Speech #1: Authorship (Affirmative)',
+      side: 'aff' as const,
+    };
   }, [displaySpeaker, speechAnalysis]);
+
+  const currentSpeechText = currentSpeechInfo?.fullLabel ?? null;
+  const isNegativeSpeech = currentSpeechInfo?.side === 'neg' || (currentSpeechText ? currentSpeechText.toLowerCase().includes('negative') : false);
 
   // Pure NSDA Sorted Recency Ladder
   const sortedLadder = useMemo(() => {
@@ -327,13 +354,15 @@ export const SpectatorBoard: React.FC = () => {
   };
 
   // Timer Status Evaluation
-  const isGracePeriod = timerDuration === 190
+  const isGracePeriod = (timerMode === 'question' || timerMode === 'dq')
+    ? (timerSecondsLeft <= 5 && timerSecondsLeft > 0)
+    : isRecess
+    ? (timerSecondsLeft <= 30 && timerSecondsLeft > 0)
+    : timerDuration === 190
     ? (timerSecondsLeft <= 10 && timerSecondsLeft > 0)
-    : (timerSecondsLeft <= 0 && timerSecondsLeft >= -10);
+    : (timerSecondsLeft <= 10 && timerSecondsLeft > 0);
 
-  const isExpired = timerDuration === 190
-    ? (timerSecondsLeft <= 0)
-    : (timerSecondsLeft < -10);
+  const isExpired = timerSecondsLeft <= 0;
 
   if (loading) {
     return (
@@ -346,14 +375,14 @@ export const SpectatorBoard: React.FC = () => {
 
   if (error || !room) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
+      <div className="min-h-screen bg-[#000000] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-[#121212] border border-white/[0.07] rounded-lg p-6 text-center shadow-2xl">
           <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-          <h2 className="text-xl font-bold text-slate-900 mb-2">Chamber Not Found</h2>
-          <p className="text-xs font-mono text-slate-500 mb-6">{error || 'This chamber does not exist.'}</p>
+          <h2 className="text-xl font-bold text-white mb-2">Chamber Not Found</h2>
+          <p className="text-xs font-mono text-[#B3B3B3] mb-6">{error || 'This chamber does not exist.'}</p>
           <button
             onClick={() => navigate('/')}
-            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-mono font-bold text-xs transition-colors"
+            className="w-full py-2.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-mono font-bold text-xs transition-colors"
           >
             Back to Home
           </button>
@@ -363,26 +392,31 @@ export const SpectatorBoard: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-white text-[#0A1128] flex flex-col pb-24 selection:bg-emerald-100 selection:text-emerald-900">
-      {/* Top Navigation Bar: Super Minimalist Swiss Editorial Bar */}
-      <header className="border-b border-slate-200/90 bg-white/95 backdrop-blur-md sticky top-0 z-30 px-4 h-14 flex items-center justify-between gap-4">
+    <div className="min-h-screen bg-[#000000] text-white flex flex-col pb-24 selection:bg-[#1ED760]/30 selection:text-white">
+      {/* Top Navigation Bar: Minimalist Spotify-style Nav */}
+      <header className="border-b border-white/[0.07] bg-[#121212]/95 backdrop-blur-md sticky top-0 z-30 px-4 h-14 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 truncate">
           <div 
             onClick={() => navigate('/')}
             className="flex items-center cursor-pointer group shrink-0"
           >
-            <span className="font-po-ui font-bold text-[17px] tracking-tight lowercase text-slate-900 group-hover:opacity-80 transition-opacity select-none">
-              better<span className="font-extrabold text-emerald-500" style={{ color: '#10b981' }}>po</span>
+            <span className="font-po-ui font-bold text-[17px] tracking-tight lowercase text-white group-hover:opacity-80 transition-opacity select-none">
+              better<span className="font-extrabold text-[#1ED760]">po</span>
             </span>
           </div>
-          <div className="truncate pl-2 border-l border-slate-200">
+          <div className="truncate pl-2 border-l border-white/[0.07]">
             <div className="flex items-center gap-2">
-              <h1 className="font-bold text-slate-900 text-base sm:text-lg truncate max-w-[200px] sm:max-w-md">
+              <h1 className="font-bold text-white text-base sm:text-lg truncate max-w-[200px] sm:max-w-md">
                 {room.name}
               </h1>
-              <span className="text-xs font-mono font-bold text-slate-500 uppercase shrink-0">
+              <span className="text-xs font-mono font-bold text-[#B3B3B3] uppercase shrink-0">
                 {room.code}
               </span>
+              {isRecess && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center shrink-0 animate-pulse">
+                  <span>Recess</span>
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -391,10 +425,10 @@ export const SpectatorBoard: React.FC = () => {
           {/* Claim Name Button */}
           <button
             onClick={() => setShowClaimModal(true)}
-            className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-mono font-semibold transition-all shadow-sm ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-full border border-white/[0.07] text-xs font-mono font-semibold transition-all shadow-sm ${
               claimedSenator
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                ? 'bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold'
+                : 'bg-[#242424] hover:bg-[#2a2a2a] text-[#B3B3B3] hover:text-white'
             }`}
             title="Pin your row to track your recency position"
           >
@@ -406,21 +440,21 @@ export const SpectatorBoard: React.FC = () => {
           {/* Share Link */}
           <button
             onClick={copyShareLink}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-mono font-semibold transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#242424] hover:bg-[#2a2a2a] text-[#B3B3B3] hover:text-white border border-white/[0.07] text-xs font-mono font-semibold transition-colors shadow-sm"
             title="Copy Spectator Board Link"
           >
-            <Share2 className="w-3.5 h-3.5 text-slate-500" />
+            <Share2 className="w-3.5 h-3.5 text-[#B3B3B3]" />
             <span className="hidden sm:inline">{copiedLink ? 'Copied!' : 'Share'}</span>
           </button>
 
-          {/* PO Access Direct Key */}
+          {/* Settings Button */}
           <button
-            onClick={() => navigate(`/room/${room.code}/po`)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-mono font-semibold transition-colors shadow-sm"
-            title="Access Presiding Officer Console"
+            type="button"
+            onClick={() => setShowSettingsModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#242424] hover:bg-[#2a2a2a] text-[#B3B3B3] hover:text-white border border-white/[0.07] text-xs font-mono font-semibold transition-colors shadow-sm cursor-pointer"
+            title="Display Settings"
           >
-            <Lock className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">PO Access</span>
+            <span>Settings</span>
           </button>
         </div>
       </header>
@@ -431,11 +465,11 @@ export const SpectatorBoard: React.FC = () => {
         {/* ========================================================
             CHAMBER STATUS HUD: ACTIVE BILL, SPEECH STATUS & TIMER
             ======================================================== */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)] space-y-4">
+        <div className="bg-[#121212] border-0 rounded-lg p-4 sm:p-5 shadow-2xl space-y-4">
           
           {/* Top Row: Active Legislation Title */}
-          <div className="pb-3 border-b border-slate-100">
-            <div className="text-base sm:text-xl font-bold text-slate-900">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="text-base sm:text-xl font-bold text-white truncate">
               {activeBill ? (
                 <span>{activeBill.title || activeBill.bill_number}</span>
               ) : room.current_legislation ? (
@@ -444,39 +478,93 @@ export const SpectatorBoard: React.FC = () => {
                 'General Business / No Bill Active'
               )}
             </div>
+            {isRecess && (
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
+                Recess Active
+              </span>
+            )}
           </div>
 
           {/* Active Amendment Notice Banner (If Active) */}
           {room.active_amendment && (
-            <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 space-y-1.5 shadow-sm">
+            <div className="bg-[#181818] border border-amber-500/30 rounded-lg p-3.5 space-y-1.5 shadow-sm">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <FileEdit className="w-4 h-4 text-amber-600" />
-                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-900">
+                  <FileEdit className="w-4 h-4 text-amber-400" />
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-300">
                     Floor Amendment Under Active Debate
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-amber-800 font-bold">
+                <span className="text-[11px] font-mono text-amber-400 font-bold">
                   {room.active_amendment.speeches_count} speeches
                 </span>
               </div>
-              <div className="text-xs font-mono text-slate-600">
-                Proposed by: <span className="text-slate-900 font-bold">{room.active_amendment.author_name}</span>
+              <div className="text-xs font-mono text-[#B3B3B3]">
+                Proposed by: <span className="text-white font-bold">{room.active_amendment.author_name}</span>
               </div>
-              <div className="text-xs text-slate-800 italic bg-white p-2 rounded-lg border border-amber-200">
+              <div className="text-xs text-white italic bg-[#242424] p-2 rounded-md border border-white/[0.07]">
                 "{room.active_amendment.text}"
               </div>
             </div>
           )}
 
-          {/* Middle Row: Speech Status & Live Synchronized Timer HUD */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          {/* Middle Row: Speech Status & Live Synchronized Timer HUD / Full Recess Floor Indicator */}
+          {room.status === 'adjourned' ? (
+            <div className="rounded-lg bg-[#181818] border border-white/[0.07] p-8 text-center">
+              <h2 className="text-2xl font-bold text-white">Session Adjourned</h2>
+              <p className="text-sm text-[#B3B3B3] mt-2">Floor activity is closed. All timers are paused.</p>
+              {room.adjourned_at && <p className="text-xs text-[#B3B3B3] mt-2">{new Date(room.adjourned_at).toLocaleString()}</p>}
+            </div>
+          ) : isRecess ? (
+            <div className="rounded-lg bg-[#181818] border border-amber-500/30 p-6 sm:p-9 flex flex-col items-center justify-center text-center space-y-4 shadow-lg animate-fadeIn relative overflow-hidden">
+              {/* Subtle ambient backdrop glow */}
+              <div className="absolute inset-0 bg-gradient-to-b from-amber-500/10 via-amber-500/[0.02] to-transparent pointer-events-none" />
+
+              {/* Status Header Badge */}
+              <div className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold uppercase tracking-wider shadow-sm z-10">
+                <span>Chamber In Recess</span>
+              </div>
+
+              {/* Giant Countdown Clock */}
+              <div className="space-y-1.5 z-10">
+                <div
+                  className={`font-mono tabular-nums font-black text-6xl sm:text-8xl tracking-tight leading-none ${
+                    isExpired
+                      ? 'text-rose-400 animate-pulse'
+                      : isGracePeriod
+                      ? 'text-amber-400 animate-pulse'
+                      : 'text-white'
+                  }`}
+                >
+                  {formatTimerClock(displayTimerSeconds)}
+                </div>
+                <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#B3B3B3]">
+                  {isExpired
+                    ? 'Recess Expired • Returning to Order'
+                    : isGracePeriod
+                    ? 'Recess Ending Soon • Returning to Order'
+                    : 'Recess Remaining'}
+                </div>
+              </div>
+
+              {/* Floor Status Explanation */}
+              <div className="z-10 max-w-lg space-y-1">
+                <p className="font-bold text-white text-sm sm:text-base">
+                  The floor is currently closed for recess.
+                </p>
+                <p className="text-xs text-[#B3B3B3] font-mono leading-relaxed">
+                  All floor recognitions, speeches, and cross-examinations are paused. Debate will resume once the Presiding Officer calls the chamber back to order.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
             
             {/* Left Box (col-span-7): Active Speaker & Questioning Status */}
             <div className="md:col-span-7 space-y-2.5">
               {displaySpeaker ? (
-                <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-center min-h-[96px] space-y-1 shadow-xs">
-                  <h4 className="font-bold text-slate-900 text-lg sm:text-xl leading-snug">
+                <div className="p-4 sm:p-5 rounded-lg bg-[#181818] border-0 flex flex-col justify-center min-h-[96px] space-y-1 shadow-sm">
+                  <h4 className="font-bold text-white text-lg sm:text-xl leading-snug">
                     {displaySpeaker.name ? (
                       displaySpeaker.name.startsWith('Senator') ? displaySpeaker.name : `Senator ${displaySpeaker.name}`
                     ) : (
@@ -484,25 +572,36 @@ export const SpectatorBoard: React.FC = () => {
                     )}
                   </h4>
                   {currentSpeechText && (
-                    <p className="font-mono text-xs sm:text-sm font-semibold text-emerald-800">
+                    <p className={`font-mono text-xs sm:text-sm font-semibold ${
+                      isNegativeSpeech ? 'text-red-500 dark:text-red-400' : 'text-[#1ED760]'
+                    }`}>
                       {currentSpeechText}
                     </p>
                   )}
                 </div>
               ) : (
-                <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 flex items-center text-xs sm:text-sm font-mono text-slate-500 min-h-[96px] shadow-xs">
+                <div className="p-4 sm:p-5 rounded-lg bg-[#181818] border-0 flex items-center text-xs sm:text-sm font-mono text-[#727272] min-h-[96px]">
                   <span>The floor is currently open.</span>
                 </div>
               )}
 
               {/* Popup under whoever spoke showing who is questioning them and their remaining time */}
               {isBeingQuestioned && (
-                <div className="animate-fade-in p-3.5 sm:p-4 rounded-xl bg-sky-50/95 border-2 border-sky-300 text-slate-900 shadow-sm flex items-center justify-between gap-3">
+                <div className={`animate-fade-in p-3.5 sm:p-4 rounded-lg bg-[#242424] border text-white shadow-sm flex items-center justify-between gap-3 ${
+                  isExpired ? 'border-rose-500/60 ring-1 ring-rose-500/30' : 'border-sky-500/40'
+                }`}>
                   <div className="min-w-0">
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-sky-800 mb-0.5">
-                      Being Questioned By
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-sky-400">
+                        Being Questioned By
+                      </span>
+                      {isExpired && (
+                        <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-rose-500/20 text-rose-400 uppercase tracking-wider">
+                          Time Expired
+                        </span>
+                      )}
                     </div>
-                    <div className="font-bold text-base sm:text-lg text-slate-900 truncate">
+                    <div className="font-bold text-base sm:text-lg text-white truncate">
                       {activeQuestionerName ? (
                         activeQuestionerName.startsWith('Senator') ? activeQuestionerName : `Senator ${activeQuestionerName}`
                       ) : (
@@ -512,10 +611,12 @@ export const SpectatorBoard: React.FC = () => {
                   </div>
 
                   <div className="shrink-0 text-right">
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-sky-700">
+                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-sky-400">
                       Question Time
                     </div>
-                    <div className="font-mono font-black text-xl sm:text-2xl text-sky-950 tracking-tight leading-none mt-0.5">
+                    <div className={`font-mono tabular-nums font-black text-xl sm:text-2xl tracking-tight leading-none mt-0.5 ${
+                      isExpired ? 'text-rose-400' : 'text-sky-300'
+                    }`}>
                       {formatTimerClock(timerSecondsLeft)}
                     </div>
                   </div>
@@ -524,101 +625,56 @@ export const SpectatorBoard: React.FC = () => {
             </div>
 
             {/* Right Box (col-span-5): Live Synchronized Timer HUD */}
-            <div className={`md:col-span-5 p-4 sm:p-5 rounded-xl border flex flex-col items-center justify-center text-center transition-all min-h-[96px] shadow-xs ${
+            <div className={`md:col-span-5 p-4 sm:p-5 rounded-lg border flex flex-col items-center justify-center text-center transition-all min-h-[96px] shadow-sm ${
               isExpired
-                ? 'bg-rose-50 border-rose-300 text-rose-900 animate-pulse'
+                ? 'bg-rose-950/40 border-rose-500/50 text-rose-300 animate-pulse'
                 : isGracePeriod
-                ? 'bg-amber-50 border-amber-300 text-amber-900'
-                : 'bg-slate-50 border-slate-200 text-slate-900'
+                ? 'bg-amber-950/40 border-amber-500/50 text-amber-300'
+                : 'bg-[#181818] border-0 text-white'
             }`}>
-              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#B3B3B3] mb-1">
                 {timerMode === 'speech' ? 'Speech Timer' : `${timerMode.toUpperCase()} Timer`}
               </div>
-              <div className="font-mono font-black text-5xl sm:text-6xl tracking-tight leading-none">
+              <div className="font-mono tabular-nums font-black text-5xl sm:text-6xl tracking-tight leading-none">
                 {formatTimerClock(displayTimerSeconds)}
               </div>
             </div>
           </div>
-
-          {/* Bottom Row: Live Quorum & Thresholds Indicator */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-xs font-mono">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-slate-100 text-slate-500 shrink-0">
-                <Users className="w-3.5 h-3.5" />
-              </div>
-              <div className="truncate">
-                <div className="text-[10px] text-slate-400 uppercase font-bold">Chamber Quorum</div>
-                <div className="font-bold text-slate-900">
-                  {quorumStats.present} / {quorumStats.total} <span className="text-[10px] text-slate-400 font-normal">Present</span>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] text-slate-400 uppercase font-bold">Quorum Verification</div>
-              <div className={`font-bold flex items-center gap-1 ${quorumStats.isQuorumMet ? 'text-emerald-700' : 'text-rose-600'}`}>
-                {quorumStats.isQuorumMet ? (
-                  <>
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span>Quorum Met</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle className="w-3 h-3 text-rose-600" />
-                    <span>No Quorum</span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] text-slate-400 uppercase font-bold">Majority (&gt;50%)</div>
-              <div className="font-mono font-bold text-slate-800">
-                {quorumStats.simpleMajority} votes required
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] text-slate-400 uppercase font-bold">2/3 (Cloture/Motions)</div>
-              <div className="font-mono font-bold text-slate-800">
-                {quorumStats.twoThirdsMajority} votes required
-              </div>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* ========================================================
             "CLAIM YOUR NAME" PINNED TRACKER CARD (Spectator Safeguard)
             ======================================================== */}
         {claimedSenator && (
-          <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fadeIn">
+          <div className="bg-[#181818] border-0 rounded-lg p-3.5 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fadeIn">
             <div>
               <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-900 text-white">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-[#1ED760] text-black">
                     Your Seat
                   </span>
-                  <h3 className="font-bold text-slate-900 text-sm sm:text-base">
+                  <h3 className="font-bold text-white text-sm sm:text-base">
                     Senator {claimedSenator.name}
                   </h3>
                   {claimedSenator.school && (
-                    <span className="text-xs font-mono text-slate-500">({claimedSenator.school})</span>
+                    <span className="text-xs font-mono text-[#B3B3B3]">({claimedSenator.school})</span>
                   )}
                 </div>
-                <div className="text-xs font-mono text-slate-600 mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
+                <div className="text-xs font-mono text-[#B3B3B3] mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
                   <span>
-                    Priority: <strong className="text-slate-900 font-bold">Rank #{claimedSenator.rank}</strong>
+                    Priority: <strong className="text-white font-bold font-mono">Rank #{claimedSenator.rank}</strong>
                   </span>
-                  <span className="text-slate-300">•</span>
+                  <span className="text-white/20">•</span>
                   <span>
-                    Speeches: <strong className="text-slate-900">{claimedSenator.speeches_count}</strong>
+                    Speeches: <strong className="text-white font-mono">{claimedSenator.speeches_count}</strong>
                   </span>
-                  <span className="text-slate-300">•</span>
+                  <span className="text-white/20">•</span>
                   <span>
                     {senatorsAheadCount === 0 ? (
-                      <strong className="text-emerald-700">You are next in line for floor recognition!</strong>
+                      <strong className="text-[#1ED760]">You are next in line for floor recognition!</strong>
                     ) : (
                       <span>
-                        <strong className="text-slate-900">{senatorsAheadCount}</strong> ahead of you
+                        <strong className="text-white">{senatorsAheadCount}</strong> ahead of you
                       </span>
                     )}
                   </span>
@@ -627,7 +683,7 @@ export const SpectatorBoard: React.FC = () => {
 
             <button
               onClick={() => handleClaimSenator(null)}
-              className="text-xs font-mono text-slate-500 hover:text-slate-900 underline self-end sm:self-center shrink-0"
+              className="text-xs font-mono text-[#B3B3B3] hover:text-white underline self-end sm:self-center shrink-0"
             >
               Switch Senator
             </button>
@@ -637,22 +693,22 @@ export const SpectatorBoard: React.FC = () => {
         {/* ========================================================
             THE PURE RECENCY LADDER (Main Body)
             ======================================================== */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)] space-y-4">
+        <div className="bg-[#121212] border-0 rounded-lg p-4 sm:p-5 shadow-2xl space-y-4">
           
           {/* Header & Controls: Mode Switcher & Search Bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <h3 className="font-bold text-slate-900 text-base">Recency Ladder</h3>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <h3 className="font-bold text-white text-base tracking-tight">Recency Ladder</h3>
 
             <div className="flex items-center gap-2.5">
               {/* Search Filter */}
               <div className="relative flex-1 sm:w-48">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#727272] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Filter debater..."
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1 text-xs text-slate-900 placeholder-slate-400 font-mono focus:outline-none focus:border-slate-400 focus:bg-white"
+                  className="w-full bg-[#242424] border border-transparent focus:border-[#1ED760] rounded-md pl-8 pr-3 py-1 text-xs text-white placeholder-[#727272] font-mono focus:outline-none transition-colors"
                 />
               </div>
 
@@ -667,14 +723,14 @@ export const SpectatorBoard: React.FC = () => {
           {/* Sorted Representatives Ladder List */}
           <div className="space-y-1.5">
             {filteredLadder.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 font-mono text-xs">
+              <div className="py-12 text-center text-[#727272] font-mono text-xs">
                 {representatives.length === 0
                   ? 'No debaters registered in this chamber yet.'
                   : 'No debaters match your filter.'}
               </div>
             ) : (
               filteredLadder.map((rep) => {
-                const isSpeaking = room.current_speaker_id === rep.id;
+                const isSpeaking = room.current_speaker_id === rep.id && !isRecess;
                 const isClaimed = claimedSenatorId === rep.id;
                 const isPresent = rep.is_present !== false;
 
@@ -686,43 +742,43 @@ export const SpectatorBoard: React.FC = () => {
                         handleClaimSenator(rep.id);
                       }
                     }}
-                    className={`flex items-center justify-between p-2.5 rounded-xl text-xs transition-all border ${
+                    className={`flex items-center justify-between p-2.5 rounded-md text-xs transition-colors border-0 ${
                       !isPresent
-                        ? 'bg-slate-50 border-slate-200 opacity-50'
+                        ? 'bg-[#181818]/50 opacity-40 text-[#727272]'
                         : isSpeaking
-                        ? 'bg-emerald-50 border-emerald-300 text-slate-900 shadow-sm'
+                        ? 'bg-[#282828] text-white ring-2 ring-[#1ED760]'
                         : isClaimed
-                        ? 'bg-amber-50/70 border-amber-300 text-slate-900 shadow-sm'
-                        : 'bg-white border-slate-200 hover:border-slate-300 text-slate-800'
+                        ? 'bg-[#242424] text-white ring-1 ring-[#1ED760]/60'
+                        : 'bg-[#181818] hover:bg-[#282828] text-white'
                     }`}
                   >
                     <div className="flex items-center gap-3 truncate">
                       {/* Rank Badge */}
                       <span
-                        className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold font-mono shrink-0 ${
+                        className={`inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-bold font-mono tabular-nums shrink-0 ${
                           !isPresent
-                            ? 'bg-slate-200 text-slate-500'
+                            ? 'bg-[#242424] text-[#727272]'
                             : rep.rank === 1
-                            ? 'bg-emerald-600 text-white font-black'
+                            ? 'bg-[#1ED760] text-black font-black'
                             : rep.rank === 2
-                            ? 'bg-slate-800 text-white font-bold'
+                            ? 'bg-[#282828] text-white font-bold border border-white/10'
                             : rep.rank === 3
-                            ? 'bg-slate-200 text-slate-800'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'bg-[#242424] text-[#B3B3B3]'
+                            : 'bg-[#1e1e1e] text-[#B3B3B3]'
                         }`}
                       >
                         #{rep.rank}
                       </span>
 
                       <div className="truncate">
-                        <div className="font-bold text-slate-900 text-sm truncate flex items-center gap-2">
-                          <span className={!isPresent ? 'line-through text-slate-400' : ''}>
+                        <div className="font-bold text-white text-sm truncate flex items-center gap-2">
+                          <span className={!isPresent ? 'line-through text-[#727272]' : ''}>
                             {rep.name}
                           </span>
 
                           {/* Speaking Badge */}
                           {isSpeaking && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-600 text-white flex items-center gap-1 shadow-sm">
+                            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[#1ED760] text-black flex items-center gap-1 shadow-sm">
                               <Mic className="w-3 h-3" />
                               <span>Speaking</span>
                             </span>
@@ -730,35 +786,35 @@ export const SpectatorBoard: React.FC = () => {
 
                           {/* You / Claimed Badge */}
                           {isClaimed && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-500 text-white shadow-sm">
+                            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-white/20 text-white shadow-sm">
                               You
                             </span>
                           )}
 
                           {/* Away Status */}
                           {!isPresent && (
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-slate-200 text-slate-600">
+                            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-[#242424] text-[#727272]">
                               Away
                             </span>
                           )}
                         </div>
 
-                        <div className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                        <div className="text-[11px] font-mono text-[#B3B3B3] truncate mt-0.5">
                           {rep.school || 'Independent'}
                         </div>
                       </div>
                     </div>
 
                     {/* Precedence Count & Global Order */}
-                    <div className="text-right font-mono shrink-0 pl-2">
+                    <div className="text-right font-mono tabular-nums shrink-0 pl-2">
                       <div className="font-bold text-sm">
                         {ladderMode === 'speech' ? (
-                          <span className="text-emerald-700">{rep.speeches_count} spk</span>
+                          <span className="text-[#1ED760]">{rep.speeches_count} spk</span>
                         ) : (
-                          <span className="text-slate-800">{rep.questions_count} Q</span>
+                          <span className="text-white">{rep.questions_count} Q</span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-medium mt-0.5">
+                      <div className="text-[10px] text-[#B3B3B3] font-medium mt-0.5">
                         {ladderMode === 'speech'
                           ? rep.last_speech_order > 0
                             ? `#${rep.last_speech_order} REC`
@@ -780,44 +836,44 @@ export const SpectatorBoard: React.FC = () => {
           CHAMBER AUDIT LEDGER DRAWER / BOTTOM SHEET
           ======================================================== */}
       {/* Floating Drawer Trigger Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 shadow-lg">
+      <div className="fixed bottom-0 inset-x-0 z-30 bg-[#121212]/95 backdrop-blur-md border-t border-white/[0.07] px-4 py-2.5 shadow-2xl">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
           <button
             onClick={() => setIsLedgerOpen(!isLedgerOpen)}
-            className="flex items-center gap-2.5 text-xs font-mono font-bold text-slate-700 hover:text-slate-900 transition-colors"
+            className="flex items-center gap-2.5 text-xs font-mono font-bold text-white hover:text-[#1ED760] transition-colors"
           >
-            <History className="w-4 h-4 text-emerald-600" />
+            <History className="w-4 h-4 text-[#1ED760]" />
             <span>Round History & Audit Ledger</span>
-            <span className="text-[10px] font-mono text-slate-500">
+            <span className="text-[10px] font-mono text-[#B3B3B3]">
               {roundEvents.length} events
             </span>
-            {isLedgerOpen ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
+            {isLedgerOpen ? <ChevronDown className="w-4 h-4 text-[#727272]" /> : <ChevronUp className="w-4 h-4 text-[#727272]" />}
           </button>
 
-          <div className="text-[11px] font-mono text-slate-400 hidden sm:block">
+          <div className="text-[11px] font-mono text-[#727272] hidden sm:block">
             Read-only transparency for debaters
           </div>
         </div>
 
         {/* Collapsible Ledger Panel */}
         {isLedgerOpen && (
-          <div className="max-w-5xl mx-auto mt-3 pt-3 border-t border-slate-200 animate-fadeIn space-y-3">
+          <div className="max-w-5xl mx-auto mt-3 pt-3 border-t border-white/[0.07] animate-fadeIn space-y-3">
             {/* Search filter in ledger */}
             <div className="flex items-center justify-between gap-3">
               <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#727272] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search round history..."
                   value={ledgerSearch}
                   onChange={(e) => setLedgerSearch(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 font-mono focus:outline-none focus:border-slate-400 focus:bg-white"
+                  className="w-full bg-[#242424] border border-white/[0.07] rounded-md pl-8 pr-3 py-1.5 text-xs text-white placeholder-[#727272] font-mono focus:outline-none focus:border-[#1ED760]"
                 />
               </div>
 
               <button
                 onClick={() => setIsLedgerOpen(false)}
-                className="text-xs font-mono text-slate-500 hover:text-slate-900 p-1"
+                className="text-xs font-mono text-[#B3B3B3] hover:text-white p-1"
                 title="Collapse Ledger"
               >
                 ✕ Close
@@ -827,7 +883,7 @@ export const SpectatorBoard: React.FC = () => {
             {/* Event Timeline Stream */}
             <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1 font-mono text-xs">
               {roundEvents.length === 0 ? (
-                <div className="py-8 text-center text-slate-400 text-xs">
+                <div className="py-8 text-center text-[#727272] text-xs">
                   No floor calls or events recorded in this chamber yet.
                 </div>
               ) : (
@@ -851,55 +907,87 @@ export const SpectatorBoard: React.FC = () => {
                     const isNeg = e.event_type === 'speech_neg';
                     const isAuthor = e.event_type === 'speech_author' || e.event_type === 'speech_sponsor';
                     const isQuestion = e.event_type === 'question';
+                    const isMotion = e.event_type === 'motion_vote' || e.event_type === 'amendment_action';
                     const speechInfo = speechAnalysis.speeches.find((s) => s.eventId === e.id);
-                    const tagLabel = speechInfo ? speechInfo.label : isQuestion ? 'Question' : e.event_type.replace('speech_', '').replace('_', ' ');
+                    const tagLabel = speechInfo ? speechInfo.label : isQuestion ? 'Question' : isMotion ? 'Motion' : e.event_type.replace('speech_', '').replace('_', ' ');
+
+                    const match = isMotion && e.legislation ? e.legislation.match(/VOTE on "([^"]+)"/) : null;
+                    const motionTitle = match ? match[1] : isMotion && e.legislation ? e.legislation.replace(/→.*$/, '').trim() : null;
+                    const isPassed = isMotion && e.legislation ? (e.legislation.includes('PASSED') || e.legislation.includes('ADOPTED')) : false;
+                    const isFailed = isMotion && e.legislation ? (e.legislation.includes('FAILED') || e.legislation.includes('VOTED DOWN')) : false;
+                    const tallyMatch = isMotion && e.legislation ? e.legislation.match(/Ayes:\s*(\d+),\s*Nays:\s*(\d+)(?:,\s*Abstains:\s*(\d+))?/) : null;
+                    const tallyStr = tallyMatch ? `(${tallyMatch[1]}-${tallyMatch[2]}${tallyMatch[3] && tallyMatch[3] !== '0' ? `-${tallyMatch[3]}` : ''})` : '';
 
                     return (
                       <div
                         key={e.id}
-                        className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4 hover:border-slate-300 transition-colors"
+                        className="p-2 rounded-md hover:bg-[#282828] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4 transition-colors bg-[#181818] border-0"
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-slate-400 shrink-0">
+                        <div className="flex items-center gap-2 truncate">
+                          <span className="text-[10px] text-[#727272] shrink-0 font-mono tabular-nums">
                             [{timeStr}]
                           </span>
 
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
                               isAff
-                                ? 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/30'
                                 : isNeg
-                                ? 'bg-rose-100 text-rose-800'
+                                ? 'bg-rose-950/60 text-rose-300 border border-rose-500/30'
                                 : isAuthor
-                                ? 'bg-slate-200 text-slate-800'
+                                ? 'bg-[#282828] text-white border border-white/10'
                                 : isQuestion
-                                ? 'bg-indigo-100 text-indigo-800'
-                                : 'bg-amber-100 text-amber-800'
+                                ? 'bg-sky-950/60 text-sky-300 border border-sky-500/30'
+                                : 'bg-amber-950/60 text-amber-300 border border-amber-500/30'
                             }`}
                           >
                             {tagLabel}
                           </span>
 
-                          <span className="font-bold text-slate-900">
-                            {e.representative_name ? `Sen. ${e.representative_name}` : 'Chamber Motion'}
-                          </span>
+                          {isMotion ? (
+                            <div className="flex items-center gap-2 truncate">
+                              <span className="font-bold text-white truncate" title={e.legislation || motionTitle || 'Chamber Motion'}>
+                                {motionTitle || 'Chamber Motion'}
+                              </span>
+                              {tallyStr && (
+                                <span className="text-[11px] text-[#B3B3B3] shrink-0 font-mono">
+                                  {tallyStr}
+                                </span>
+                              )}
+                              <span className="text-[#727272] shrink-0">•</span>
+                              <span
+                                className={`text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                                  isPassed
+                                    ? 'text-[#1ED760]'
+                                    : isFailed
+                                    ? 'text-rose-400'
+                                    : 'text-[#B3B3B3]'
+                                }`}
+                              >
+                                {isPassed ? 'PASSED' : isFailed ? 'FAILED' : 'RECORDED'}
+                              </span>
+                            </div>
+                          ) : (
+                            <>
+                              <span className="font-bold text-white">
+                                {e.representative_name ? `Sen. ${e.representative_name}` : 'Chamber Motion'}
+                              </span>
 
-                          {e.representative_school && (
-                            <span className="text-slate-400 text-[11px] hidden sm:inline">
-                              ({e.representative_school})
-                            </span>
+                              {e.representative_school && (
+                                <span className="text-[#727272] text-[11px] hidden sm:inline">
+                                  ({e.representative_school})
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-3 text-slate-400 text-[11px] self-end sm:self-center">
-                          {e.legislation && (
-                            <span className="truncate max-w-xs text-slate-600">
+                        <div className="flex items-center gap-3 text-[#727272] text-[11px] self-end sm:self-center shrink-0">
+                          {e.legislation && !isMotion && (
+                            <span className="truncate max-w-xs text-[#B3B3B3]">
                               {e.legislation}
                             </span>
                           )}
-                          <span className="font-bold text-slate-500">
-                            #{e.sequence_number}
-                          </span>
                         </div>
                       </div>
                     );
@@ -914,30 +1002,30 @@ export const SpectatorBoard: React.FC = () => {
           "CLAIM YOUR NAME" MODAL DIALOG
           ======================================================== */}
       {showClaimModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-2xl relative space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-[#121212] border border-white/[0.07] rounded-lg w-full max-w-md p-6 shadow-2xl relative space-y-4 text-white">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
               <div>
-                <h3 className="font-serif-editorial font-bold text-slate-900 text-base">Claim Your Name</h3>
-                <p className="text-xs font-mono text-slate-400">
+                <h3 className="font-bold text-white text-base tracking-tight">Claim Your Name</h3>
+                <p className="text-xs font-mono text-[#B3B3B3]">
                   Pin your seat to track your live recency distance
                 </p>
               </div>
               <button
                 onClick={() => setShowClaimModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1"
+                className="text-[#B3B3B3] hover:text-white p-1"
               >
                 ✕
               </button>
             </div>
 
-            <p className="text-xs font-mono text-slate-600 leading-relaxed">
+            <p className="text-xs font-mono text-[#B3B3B3] leading-relaxed">
               Select your name from the roster. BetterPO will pin your personal recency statistics to the top of your screen so you know exactly when you have the floor priority.
             </p>
 
             <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 font-mono text-xs">
               {representatives.filter((r) => r.active !== false).length === 0 ? (
-                <div className="text-center py-6 text-xs text-slate-400">
+                <div className="text-center py-6 text-xs text-[#727272]">
                   No representatives available in this chamber.
                 </div>
               ) : (
@@ -949,18 +1037,18 @@ export const SpectatorBoard: React.FC = () => {
                       <button
                         key={rep.id}
                         onClick={() => handleClaimSenator(rep.id)}
-                        className={`w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between transition-all ${
+                        className={`w-full text-left p-2.5 rounded-md border-0 text-xs flex items-center justify-between transition-colors ${
                           isSelected
-                            ? 'bg-amber-50 border-amber-300 text-slate-900 font-bold shadow-sm'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            ? 'bg-[#282828] ring-1 ring-[#1ED760] text-white font-bold'
+                            : 'bg-[#181818] hover:bg-[#282828] text-white'
                         }`}
                       >
                         <div>
-                          <div className="font-bold text-slate-900">{rep.name}</div>
-                          <div className="text-[10px] text-slate-400">{rep.school || 'Independent'}</div>
+                          <div className="font-bold text-white">{rep.name}</div>
+                          <div className="text-[10px] text-[#B3B3B3]">{rep.school || 'Independent'}</div>
                         </div>
                         {isSelected && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
+                          <span className="text-[10px] font-bold uppercase font-mono tracking-wider text-black bg-[#1ED760] px-2 py-0.5 rounded-full">
                             Selected
                           </span>
                         )}
@@ -970,12 +1058,12 @@ export const SpectatorBoard: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 font-mono text-xs">
+            <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-xs">
               {claimedSenatorId ? (
                 <button
                   type="button"
                   onClick={() => handleClaimSenator(null)}
-                  className="text-rose-600 hover:underline font-semibold"
+                  className="text-rose-400 hover:text-rose-300 hover:underline font-semibold"
                 >
                   Clear Selection
                 </button>
@@ -985,7 +1073,58 @@ export const SpectatorBoard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowClaimModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold"
+                className="px-4 py-2 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold font-mono text-xs transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          DISPLAY SETTINGS MODAL
+          ======================================================== */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-[#121212] border border-white/[0.07] rounded-lg w-full max-w-sm p-6 shadow-2xl relative space-y-4 text-white">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
+              <div>
+                <h3 className="font-bold text-white text-base tracking-tight">Display Settings</h3>
+                <p className="text-xs font-mono text-[#B3B3B3]">
+                  Customize your competitor view
+                </p>
+              </div>
+              <button
+                onClick={() => setShowSettingsModal(false)}
+                className="text-[#B3B3B3] hover:text-white p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-[#B3B3B3] uppercase tracking-wider block font-mono">
+                Appearance
+              </label>
+              <SelectionGroup
+                aria-label="Appearance theme"
+                value={theme}
+                onValueChange={(val) => setTheme(val as 'light' | 'dark')}
+                className="grid grid-cols-2"
+                itemClassName="py-2.5 text-center justify-center font-mono text-xs"
+                options={[
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+              />
+            </div>
+
+            <div className="pt-3 border-t border-white/[0.07] flex justify-end font-mono text-xs">
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                className="px-4 py-2 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold"
               >
                 Done
               </button>

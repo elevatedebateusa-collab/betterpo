@@ -358,21 +358,21 @@ export const FloorGrid: React.FC<FloorGridProps> = ({
 
   return (
     <div className="flex flex-col h-full space-y-2.5">
-      {/* Search & Selection Status Header: Super Minimalist Swiss Editorial Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-white border border-slate-200/70 rounded-2xl p-2.5 sm:px-4 sm:py-2.5 shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
+      {/* Search & Selection Status Header: Spotify Encore Style Bar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-[#121212] border-0 rounded-lg p-2.5 sm:px-4 sm:py-2.5">
         <div className="flex items-center gap-2.5 flex-wrap">
           <div className="relative flex-1 sm:w-60">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#727272] absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search senator or school..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200/70 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all font-po-ui"
+              className="w-full bg-[#242424] border border-transparent rounded-md pl-8 pr-3 py-1.5 text-xs text-white placeholder-[#727272] focus:outline-none focus:border-[#1ED760] transition-colors font-sans"
             />
           </div>
 
-          <span className="font-po-ui text-xs font-bold text-[#006948] tracking-tight">
+          <span className="font-mono text-xs font-bold text-[#1ED760] tracking-tight">
             {standingCount} STANDING
           </span>
 
@@ -388,7 +388,7 @@ export const FloorGrid: React.FC<FloorGridProps> = ({
           {hasCustomLayout && (
             <button
               onClick={handleResetLayout}
-              className="px-2 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              className="px-2 py-0.5 rounded text-[10px] font-mono text-[#727272] hover:text-[#B3B3B3] transition-colors"
               title="Reset chamber seating order to alphabetical"
             >
               Reset Seating
@@ -400,14 +400,14 @@ export const FloorGrid: React.FC<FloorGridProps> = ({
           {standingCount > 0 && (
             <button
               onClick={onClearStanding}
-              className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-po-ui text-[11px] font-semibold transition-all"
+              className="px-3 py-1 rounded-full bg-transparent border border-[#727272] hover:border-white text-white font-mono text-[11px] font-semibold transition-all active:scale-[0.98]"
             >
               Clear (Esc)
             </button>
           )}
 
           {isTie && (
-            <div className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-mono text-[11px] font-bold animate-pulse">
+            <div className="px-2.5 py-1 rounded-full bg-amber-950/40 border border-amber-800/60 text-amber-300 font-mono text-[11px] font-bold animate-pulse">
               Tie: {tiedCandidates.length}
             </div>
           )}
@@ -441,26 +441,26 @@ export const FloorGrid: React.FC<FloorGridProps> = ({
                 if (!isActive || !isPresent) return;
                 onToggleStanding(rep.id);
               }}
-              className={`group relative rounded-xl select-none transition-all duration-150 flex flex-col justify-between ${
+              className={`group relative rounded-lg select-none transition-all duration-200 flex flex-col justify-between ${
                 density === 'compact'
                   ? 'p-2 min-h-[48px]'
                   : 'p-2.5 min-h-[68px]'
               } ${
                 isBeingDragged
-                  ? 'opacity-25 border-2 border-dashed border-emerald-500 scale-95 shadow-inner'
+                  ? 'opacity-25 border-2 border-dashed border-[#1ED760] scale-95 shadow-inner'
                   : isCurrentDropTarget
-                  ? 'ring-2 ring-emerald-500 bg-emerald-50/80 scale-[1.02] shadow-md z-20'
+                  ? 'ring-2 ring-[#1ED760] bg-[#282828] scale-[1.02] shadow-md z-20'
                   : !isActive
-                  ? 'bg-slate-50 border border-dashed border-slate-200 opacity-40 cursor-not-allowed'
+                  ? 'bg-[#121212] opacity-40 cursor-not-allowed border-0'
                   : !isPresent
-                  ? 'bg-slate-100/70 border border-slate-200 opacity-50 cursor-not-allowed'
+                  ? 'bg-[#121212] opacity-50 cursor-not-allowed border-0'
                   : isWinner
-                  ? 'bg-emerald-50/90 border-2 border-emerald-500 shadow-sm cursor-pointer z-10'
+                  ? 'bg-[#181818] ring-2 ring-[#1ED760] shadow-sm cursor-pointer z-10'
                   : isTiedWinner
-                  ? 'bg-amber-50 border-2 border-amber-400 shadow-sm cursor-pointer z-10'
+                  ? 'bg-[#181818] ring-2 ring-amber-400 shadow-sm cursor-pointer z-10'
                   : isStanding
-                  ? 'bg-slate-100/90 text-slate-700 border border-slate-300/80 shadow-xs cursor-pointer'
-                  : 'bg-white border border-slate-200/70 hover:border-slate-300 hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] cursor-pointer'
+                  ? 'bg-[#282828] text-white border-0 cursor-pointer'
+                  : 'bg-[#181818] border-0 hover:bg-[#282828] cursor-pointer'
               }`}
             >
 
@@ -469,20 +469,20 @@ export const FloorGrid: React.FC<FloorGridProps> = ({
                 <div className="truncate pr-1">
                   <div 
                     title={rep.name}
-                    className={`font-po-ui font-semibold text-sm sm:text-[14px] leading-tight truncate transition-colors ${
+                    className={`font-semibold text-sm sm:text-[14px] leading-tight truncate transition-colors ${
                     !isPresent
-                      ? 'text-slate-400 line-through'
+                      ? 'text-[#727272] line-through'
                       : isWinner
-                      ? 'text-emerald-950 font-extrabold'
+                      ? 'text-white font-extrabold'
                       : isStanding
-                      ? 'text-slate-700 font-bold'
-                      : 'text-slate-900 group-hover:text-emerald-700'
+                      ? 'text-white font-bold'
+                      : 'text-white group-hover:text-white'
                   }`}>
                     {getCardDisplayName(rep.name)}
                   </div>
                   {density === 'comfortable' && (
                     <div className={`font-mono text-[9.5px] truncate leading-none mt-1 ${
-                      isStanding ? 'text-slate-400' : 'text-slate-400'
+                      isStanding ? 'text-[#B3B3B3]' : 'text-[#B3B3B3]'
                     }`}>
                       {rep.school || 'Independent'}
                     </div>
@@ -499,9 +499,9 @@ export const FloorGrid: React.FC<FloorGridProps> = ({
                           e.stopPropagation();
                           onTogglePresence(rep);
                         }}
-                        className={`w-5 h-5 rounded flex items-center justify-center text-[10px] transition-colors shadow-2xs ${
+                        className={`w-5 h-5 rounded flex items-center justify-center text-[10px] transition-colors ${
                           isPresent
-                            ? 'bg-white border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                            ? 'bg-[#242424] text-[#B3B3B3] hover:text-white hover:bg-[#2a2a2a]'
                             : 'bg-rose-600 text-white font-bold'
                         }`}
                         title={isPresent ? 'Mark Away / Stepped Out' : 'Mark In Chamber'}
@@ -517,29 +517,29 @@ export const FloorGrid: React.FC<FloorGridProps> = ({
                           e.stopPropagation();
                           onToggleActive(rep);
                         }}
-                        className="w-5 h-5 rounded flex items-center justify-center bg-white border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
+                        className="w-5 h-5 rounded flex items-center justify-center bg-[#242424] text-[#B3B3B3] hover:text-white hover:bg-[#2a2a2a] transition-colors"
                         title={isActive ? 'Mark Senator Inactive' : 'Mark Senator Active'}
                       >
-                        {isActive ? <EyeOff className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5 text-emerald-600" />}
+                        {isActive ? <EyeOff className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5 text-[#1ED760]" />}
                       </button>
                     )}
                   </div>
 
                   {/* Status Badges */}
                   {isWinner ? (
-                    <span className="font-mono text-[8.5px] font-bold text-white bg-emerald-600 px-1.5 py-0.5 rounded shadow-2xs shrink-0 tracking-wider">
+                    <span className="font-mono text-[8.5px] font-bold text-black bg-[#1ED760] px-1.5 py-0.5 rounded-full shrink-0 tracking-wider">
                       NEXT
                     </span>
                   ) : isTiedWinner ? (
-                    <span className="font-mono text-[9px] font-bold text-amber-600 shrink-0">
+                    <span className="font-mono text-[9px] font-bold text-amber-400 shrink-0">
                       Tie
                     </span>
                   ) : isStanding ? (
-                    <span className="font-mono text-[9px] font-bold text-slate-500 tracking-wider shrink-0">
+                    <span className="font-mono text-[9px] font-bold text-[#B3B3B3] tracking-wider shrink-0">
                       STAND
                     </span>
                   ) : !isPresent ? (
-                    <span className="font-mono text-[9px] font-bold text-slate-400 shrink-0">
+                    <span className="font-mono text-[9px] font-bold text-[#727272] shrink-0">
                       AWAY
                     </span>
                   ) : null}
@@ -547,35 +547,35 @@ export const FloorGrid: React.FC<FloorGridProps> = ({
               </div>
 
               {/* Counts Badge & Priority Note */}
-              <div className={`flex items-center justify-between pt-1 font-mono text-[9px] border-t mt-1 ${
+              <div className={`flex items-center justify-between pt-1 font-mono text-[9px] border-t border-white/[0.07] mt-1 ${
                 isWinner
-                  ? 'border-emerald-200 text-emerald-900'
+                  ? 'text-white'
                   : isStanding
-                  ? 'border-slate-200 text-slate-500'
-                  : 'text-slate-500'
+                  ? 'text-[#B3B3B3]'
+                  : 'text-[#B3B3B3]'
               }`}>
                 <div className="flex items-center gap-1">
                   {density === 'compact' && rep.school && (
                     <span className={`text-[8.5px] truncate max-w-[65px] leading-none ${
-                      isStanding ? 'text-slate-400' : 'text-slate-400'
+                      isStanding ? 'text-[#B3B3B3]' : 'text-[#B3B3B3]'
                     }`}>
                       {rep.school}
                     </span>
                   )}
                   <span
-                    className={`font-mono text-[9.5px] tabular-nums font-semibold ${
+                    className={`font-mono tabular-nums text-[9.5px] font-semibold ${
                       isWinner
-                        ? 'text-emerald-950 font-bold'
+                        ? 'text-[#1ED760] font-bold'
                         : isStanding
-                        ? 'text-slate-600'
-                        : 'text-slate-600'
+                        ? 'text-white'
+                        : 'text-white'
                     }`}
                   >
                     {mode === 'speech' ? `${rep.speeches_count} SP` : `${rep.questions_count} Q`}
                   </span>
                 </div>
 
-                <div className="text-[9px] font-medium tracking-tight">
+                <div className="text-[9px] font-mono tabular-nums font-medium tracking-tight text-[#B3B3B3]">
                   {mode === 'speech'
                     ? rep.last_speech_order > 0
                       ? `#${rep.last_speech_order} REC`

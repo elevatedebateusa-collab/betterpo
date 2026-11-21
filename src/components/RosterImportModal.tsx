@@ -103,24 +103,24 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in font-sans">
-      <div className="bg-white border border-[#CBD5E1] rounded-2xl w-full max-w-xl p-6 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in font-sans">
+      <div className="bg-[#121212] border border-white/[0.07] rounded-lg w-full max-w-xl p-6 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col text-white">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/[0.07]">
           <div>
-            <h3 className="font-bold text-slate-900 text-base tracking-tight font-serif-editorial">Bulk Ingest Chamber Roster</h3>
-            <p className="text-xs text-slate-500 font-mono">Paste directly from Tabroom, SpeechWire, or recency charts</p>
+            <h3 className="font-bold text-white text-base tracking-tight">Bulk Ingest Chamber Roster</h3>
+            <p className="text-xs text-[#B3B3B3] font-mono">Paste directly from Tabroom, SpeechWire, or recency charts</p>
           </div>
           <button 
             onClick={onClose} 
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+          <div className="mb-4 p-3 rounded-md bg-rose-950/40 border border-rose-800/60 text-rose-300 text-xs font-mono">
             <span>{error}</span>
           </div>
         )}
@@ -128,10 +128,10 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col space-y-4 overflow-hidden">
           <div>
             <div className="flex items-center justify-between mb-1.5 text-xs">
-              <label className="font-bold text-slate-700">
+              <label className="font-bold text-white">
                 Debater Names (One Per Line)
               </label>
-              <span className="font-mono text-[#006948] font-bold text-xs">
+              <span className="font-mono text-[#1ED760] font-bold text-xs">
                 {senatorsList.length} debaters detected
               </span>
             </div>
@@ -143,36 +143,36 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-sans text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-all resize-none"
+              className="w-full bg-[#242424] border border-transparent rounded-md p-3 text-xs font-sans text-white placeholder-[#727272] focus:outline-none focus:border-[#1ED760] transition-colors resize-none"
             />
           </div>
 
           {/* Recency Confirmation & Edit List */}
           {senatorsList.length > 0 && (
-            <div className="flex-1 overflow-hidden flex flex-col min-h-0 bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
-                <div className="text-[11px] uppercase font-bold tracking-wider text-slate-700">
+            <div className="flex-1 overflow-hidden flex flex-col min-h-0 bg-[#181818] border border-white/[0.07] rounded-lg p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between border-b border-white/[0.07] pb-2">
+                <div className="text-[11px] uppercase font-bold tracking-wider text-[#B3B3B3]">
                   Confirm Assigned Recency Order:
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleAutoNumber}
-                    className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 hover:text-slate-900"
+                    className="px-2.5 py-0.5 rounded-full bg-[#242424] border border-white/[0.07] text-[10px] font-semibold text-[#B3B3B3] hover:text-white"
                   >
                     1..N
                   </button>
                   <button
                     type="button"
                     onClick={handleSortByRecency}
-                    className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 hover:text-slate-900"
+                    className="px-2.5 py-0.5 rounded-full bg-[#242424] border border-white/[0.07] text-[10px] font-semibold text-[#B3B3B3] hover:text-white"
                   >
                     Sort
                   </button>
                   <button
                     type="button"
                     onClick={handleAddSenator}
-                    className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 hover:text-slate-900"
+                    className="px-2.5 py-0.5 rounded-full bg-[#242424] border border-white/[0.07] text-[10px] font-semibold text-[#B3B3B3] hover:text-white"
                   >
                     Add
                   </button>
@@ -183,10 +183,10 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
                 {senatorsList.map((sen, idx) => (
                   <div
                     key={sen.id || idx}
-                    className="flex items-center gap-2 p-1.5 rounded-xl bg-white border border-slate-200/80"
+                    className="flex items-center gap-2 p-1.5 rounded-md bg-[#242424] border border-white/[0.07]"
                   >
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-[11px] font-bold text-slate-400 font-sans">#</span>
+                      <span className="text-[11px] font-bold text-[#727272] font-sans">#</span>
                       <input
                         type="number"
                         min={1}
@@ -194,7 +194,7 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
                         onChange={(e) =>
                           handleUpdateRecency(sen.id, parseInt(e.target.value, 10) || 1)
                         }
-                        className="w-10 h-6 text-center bg-slate-50 border border-slate-200 rounded text-xs font-mono font-bold tabular-nums text-slate-900 focus:outline-none focus:border-[#006948]"
+                        className="w-10 h-6 text-center bg-[#181818] border border-white/[0.07] rounded text-xs font-mono font-bold tabular-nums text-white focus:outline-none focus:border-[#1ED760]"
                       />
                     </div>
                     <input
@@ -202,19 +202,19 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
                       placeholder=""
                       value={sen.name}
                       onChange={(e) => handleUpdateName(sen.id, e.target.value)}
-                      className="flex-1 min-w-[100px] h-6 bg-transparent px-1.5 text-xs font-sans font-semibold text-slate-900 focus:outline-none"
+                      className="flex-1 min-w-[100px] h-6 bg-transparent px-1.5 text-xs font-sans font-semibold text-white focus:outline-none"
                     />
                     <input
                       type="text"
                       placeholder=""
                       value={sen.school}
                       onChange={(e) => handleUpdateSchool(sen.id, e.target.value)}
-                      className="w-24 sm:w-36 h-6 bg-transparent px-1.5 text-[11px] font-sans text-slate-500 focus:outline-none"
+                      className="w-24 sm:w-36 h-6 bg-transparent px-1.5 text-[11px] font-sans text-[#B3B3B3] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => handleRemoveSenator(sen.id)}
-                      className="px-1 text-slate-300 hover:text-rose-600 font-mono text-xs transition-colors shrink-0"
+                      className="px-1 text-[#727272] hover:text-rose-400 font-mono text-xs transition-colors shrink-0"
                       title="Remove debater"
                     >
                       ✕
@@ -226,18 +226,18 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
           )}
 
           {/* Actions */}
-          <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+          <div className="pt-3 flex items-center justify-end gap-3 border-t border-white/[0.07]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors font-sans"
+              className="px-4 py-2 rounded-full text-xs font-semibold text-[#B3B3B3] hover:text-white border border-[#727272] hover:border-white transition-colors font-sans"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || (senatorsList.length === 0 && !rawText.trim())}
-              className="px-5 py-2.5 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-bold text-xs uppercase tracking-wider font-sans shadow-xs transition-all active:scale-[0.98] disabled:opacity-50"
+              className="px-5 py-2.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold text-xs uppercase tracking-wider font-sans shadow-xs transition-all active:scale-[0.98] disabled:opacity-50"
             >
               {isSubmitting ? 'Importing...' : `Confirm Recency & Import (${senatorsList.length || 'All'})`}
             </button>

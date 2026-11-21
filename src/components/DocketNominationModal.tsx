@@ -1,6 +1,4 @@
-import { SelectionGroup } from '@/components/ui/selection-group';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   X, 
   ChevronUp, 
@@ -53,27 +51,44 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
 
   // Step 1: Pool of Bills available for the tournament
   const [poolBills, setPoolBills] = useState<PoolBillItem[]>([
-    { id: 'pool_1', billNumber: 'Bill 1', title: '', authorSchool: '' },
-    { id: 'pool_2', billNumber: 'Bill 2', title: '', authorSchool: '' },
-    { id: 'pool_3', billNumber: 'Bill 3', title: '', authorSchool: '' },
+    { id: 'pool_1', billNumber: '', title: '', authorSchool: '' },
+    { id: 'pool_2', billNumber: '', title: '', authorSchool: '' },
+    { id: 'pool_3', billNumber: '', title: '', authorSchool: '' },
   ]);
 
   // Step 2 & 3: Nominated Dockets and Vote Tallies
   const [slates, setSlates] = useState<DocketSlate[]>([]);
   const [selectedWinnerId, setSelectedWinnerId] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  // Compute Winning Slate (Declared before any early returns to strictly comply with Rules of Hooks)
+  const activeWinner = useMemo(() => {
+    if (selectedWinnerId) {
+      const found = slates.find((s) => s.id === selectedWinnerId);
+      if (found) return found;
+    }
+
+    const withVotes = slates.filter((s) => (s.ayes || 0) > 0);
+    if (withVotes.length === 0) return null;
+
+    const sorted = [...withVotes].sort((a, b) => (b.ayes || 0) - (a.ayes || 0));
+
+    if (sorted.length > 1 && sorted[0].ayes === sorted[1].ayes) {
+      return null;
+    }
+
+    return sorted[0];
+  }, [slates, selectedWinnerId]);
 
   // Quorum Calculations
-  const presentSenators = representatives.filter((r) => r.is_present !== false && r.active !== false).length;
+  const safeReps = Array.isArray(representatives) ? representatives : [];
+  const presentSenators = safeReps.filter((r) => r && r.is_present !== false && r.active !== false).length;
   const majorityThreshold = Math.floor(presentSenators / 2) + 1;
 
   // --- STEP 1: POOL MANAGEMENT ---
   const handleAddPoolBill = () => {
-    const nextNum = poolBills.length + 1;
     const newBill: PoolBillItem = {
       id: `pool_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      billNumber: `Bill ${nextNum}`,
+      billNumber: '',
       title: '',
       authorSchool: '',
     };
@@ -121,7 +136,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
     setBulkText('');
   };
 
-  const validPoolBills = poolBills.filter((b) => b.title.trim().length > 0);
+  const validPoolBills = poolBills.filter((b) => Boolean(b && b.title && b.title.trim().length > 0));
 
   // Transition to Step 2
   const handleProceedToNominate = () => {
@@ -222,60 +237,43 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
 
   // --- STEP 3: VOTING MANAGEMENT ---
   const handleAdjustVote = (slateId: string, type: 'ayes' | 'nays', delta: number) => {
+    setSelectedWinnerId(null);
     setSlates((prev) =>
       prev.map((s) => {
         if (s.id !== slateId) return s;
-        const current = s[type];
-        const next = Math.max(0, Math.min(presentSenators, current + delta));
+        const current = s[type] || 0;
+        const next = Math.max(0, current + delta);
         return { ...s, [type]: next };
       })
     );
   };
 
   const handleSetVoteDirect = (slateId: string, type: 'ayes' | 'nays', val: number) => {
+    setSelectedWinnerId(null);
+    const safeVal = isNaN(val) ? 0 : Math.max(0, val);
     setSlates((prev) =>
       prev.map((s) => {
         if (s.id !== slateId) return s;
-        return { ...s, [type]: Math.max(0, Math.min(presentSenators, val)) };
+        return { ...s, [type]: safeVal };
       })
     );
   };
 
   const handleUnanimousConsent = (slateId: string) => {
-    setSlates((prev) =>
-      prev.map((s) => (s.id === slateId ? { ...s, ayes: presentSenators, nays: 0 } : s))
-    );
     setSelectedWinnerId(slateId);
+    const unanimousVote = presentSenators > 0 ? presentSenators : 20;
+    setSlates((prev) =>
+      prev.map((s) =>
+        s.id === slateId
+          ? { ...s, ayes: unanimousVote, nays: 0 }
+          : { ...s, ayes: 0, nays: 0 }
+      )
+    );
   };
-
-  // Compute Winning Slate
-  // If user explicitly picked one, use that. Otherwise, pick the highest Ayes >= majorityThreshold.
-  const activeWinner = (() => {
-    if (selectedWinnerId) {
-      const found = slates.find((s) => s.id === selectedWinnerId);
-      if (found) return found;
-    }
-
-    // Check passed majority
-    const passed = slates.filter((s) => s.ayes >= majorityThreshold);
-    if (passed.length > 0) {
-      // Pick highest ayes
-      return [...passed].sort((a, b) => b.ayes - a.ayes)[0];
-    }
-
-    // Fallback to highest vote overall if any votes cast
-    const withVotes = slates.filter((s) => s.ayes > 0);
-    if (withVotes.length > 0) {
-      return [...withVotes].sort((a, b) => b.ayes - a.ayes)[0];
-    }
-
-    return slates[0] || null;
-  })();
 
   const handleFinalAdopt = async () => {
     if (!activeWinner) return;
 
-    // Resolve bill objects in order
     const billMap = new Map<string, PoolBillItem>();
     validPoolBills.forEach((b) => billMap.set(b.id, b));
 
@@ -284,8 +282,8 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
       const b = billMap.get(id);
       if (b) {
         orderedBills.push({
-          billNumber: b.billNumber,
-          title: b.title,
+          billNumber: b.billNumber.trim() || `Bill ${orderedBills.length + 1}`,
+          title: b.title.trim(),
           authorSchool: b.authorSchool,
         });
       }
@@ -300,38 +298,72 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
     }
   };
 
+  if (!isOpen) return null;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in font-sans">
-      <Tabs value={step} activationMode="manual" onValueChange={value => {
-        if (value === 'pool') setStep('pool');
-        else if (value === 'nominate') handleProceedToNominate();
-        else if (value === 'vote') handleProceedToVote();
-      }} className="bg-white border border-[#CBD5E1] rounded-2xl w-full max-w-3xl p-5 sm:p-6 shadow-2xl relative max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in font-sans">
+      <div className="bg-[#121212] border border-white/[0.07] rounded-2xl w-full max-w-3xl p-5 sm:p-6 shadow-2xl relative max-h-[92vh] flex flex-col overflow-hidden text-white">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3.5 mb-3 border-b border-slate-100 shrink-0">
+        <div className="flex items-center justify-between pb-3.5 mb-3 border-b border-white/[0.07] shrink-0">
           <div>
-            <h3 className="font-serif-editorial font-bold text-slate-900 text-lg tracking-tight flex items-center gap-2">
-              <Layers className="w-5 h-5 text-[#006948]" />
+            <h3 className="font-bold text-white text-lg tracking-tight flex items-center gap-2">
+              <Layers className="w-5 h-5 text-[#1ED760]" />
               Docket Nominations & Voting
             </h3>
-            <p className="font-mono text-xs text-slate-500">
+            <p className="text-xs text-[#B3B3B3]">
               Establish tournament legislation sequence via chamber parliamentary vote
             </p>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
         </div>
 
         {/* Stepper Tabs */}
-        <TabsList aria-label="Docket setup step" size="sm" className="grid grid-cols-3 mb-4 gap-1 w-full">
-          <TabsTrigger value="pool" disabled={isSubmitting} className="min-w-0 whitespace-normal"><span>1</span> Legislation Pool</TabsTrigger>
-          <TabsTrigger value="nominate" disabled={isSubmitting || validPoolBills.length === 0} className="min-w-0 whitespace-normal"><span>2</span> Nominate Dockets</TabsTrigger>
-          <TabsTrigger value="vote" disabled={isSubmitting || slates.length === 0 || validPoolBills.length === 0} className="min-w-0 whitespace-normal"><span>3</span> Chamber Vote</TabsTrigger>
-        </TabsList>
+        <div className="grid grid-cols-3 mb-4 gap-1.5 w-full bg-white/[0.04] p-1 rounded-xl border border-white/[0.07]">
+          <button
+            type="button"
+            onClick={() => setStep('pool')}
+            disabled={isSubmitting}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              step === 'pool'
+                ? 'bg-[#1ED760] text-black shadow-sm font-bold'
+                : 'text-[#B3B3B3] hover:text-white hover:bg-white/[0.04]'
+            }`}
+          >
+            <span className="w-4 h-4 rounded-full bg-black/20 text-current flex items-center justify-center text-[10px] font-bold">1</span>
+            <span>Legislation Pool</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleProceedToNominate}
+            disabled={isSubmitting || validPoolBills.length === 0}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+              step === 'nominate'
+                ? 'bg-[#1ED760] text-black shadow-sm font-bold'
+                : 'text-[#B3B3B3] hover:text-white hover:bg-white/[0.04]'
+            }`}
+          >
+            <span className="w-4 h-4 rounded-full bg-black/20 text-current flex items-center justify-center text-[10px] font-bold">2</span>
+            <span>Nominate Dockets</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleProceedToVote}
+            disabled={isSubmitting || slates.length === 0 || validPoolBills.length === 0}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+              step === 'vote'
+                ? 'bg-[#1ED760] text-black shadow-sm font-bold'
+                : 'text-[#B3B3B3] hover:text-white hover:bg-white/[0.04]'
+            }`}
+          >
+            <span className="w-4 h-4 rounded-full bg-black/20 text-current flex items-center justify-center text-[10px] font-bold">3</span>
+            <span>Chamber Vote</span>
+          </button>
+        </div>
 
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto pr-1 pb-1 space-y-4">
@@ -339,27 +371,28 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
           {/* ========================================================
               STEP 1: TOURNAMENT LEGISLATION POOL
               ======================================================== */}
-          <TabsContent value="pool" className="space-y-4 mt-0">
+          {step === 'pool' && (
+            <div className="space-y-4 mt-0">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Session Legislation Items</h4>
-                  <p className="text-xs text-slate-500">
+                  <h4 className="font-bold text-white text-sm">Session Legislation Items</h4>
+                  <p className="text-xs text-[#B3B3B3]">
                     Input all bills and resolutions available for this session.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 font-mono text-xs">
+                <div className="flex items-center gap-2 text-xs">
                   <button
                     type="button"
                     onClick={() => setShowBulkPaste(!showBulkPaste)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold transition-colors"
+                    className="px-3 py-1.5 rounded-full border border-white/[0.1] bg-[#242424] hover:bg-[#2a2a2a] text-[#B3B3B3] hover:text-white font-semibold transition-colors cursor-pointer"
                   >
                     {showBulkPaste ? 'Back to Form' : 'Bulk Paste Titles'}
                   </button>
                   <button
                     type="button"
                     onClick={handleAddPoolBill}
-                    className="px-3 py-1.5 rounded-lg bg-[#006948] hover:bg-[#005137] text-white font-bold transition-all shadow-xs flex items-center gap-1"
+                    className="px-3.5 py-1.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Bill</span>
@@ -369,8 +402,8 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
 
               {/* Bulk Paste Box */}
               {showBulkPaste ? (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                  <label className="block text-xs font-mono font-bold text-slate-700">
+                <div className="bg-[#181818] border border-white/[0.07] rounded-xl p-4 space-y-3">
+                  <label className="block text-xs font-bold text-white">
                     Paste Legislation Titles (one per line):
                   </label>
                   <textarea
@@ -378,13 +411,13 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                     value={bulkText}
                     onChange={(e) => setBulkText(e.target.value)}
                     placeholder=""
-                    className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-900 focus:outline-none focus:border-[#006948] focus:ring-1 focus:ring-[#006948]"
+                    className="w-full bg-[#242424] border border-white/[0.1] rounded-xl p-3 text-xs text-white placeholder-[#727272] focus:outline-none focus:border-[#1ED760]"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowBulkPaste(false)}
-                      className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-mono text-xs"
+                      className="px-3.5 py-1.5 rounded-full text-[#B3B3B3] hover:text-white hover:bg-white/[0.06] text-xs cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -392,7 +425,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                       type="button"
                       onClick={handleApplyBulkPaste}
                       disabled={!bulkText.trim()}
-                      className="px-4 py-1.5 rounded-lg bg-[#006948] hover:bg-[#005137] text-white font-mono font-bold text-xs disabled:opacity-50"
+                      className="px-4 py-1.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold text-xs disabled:opacity-50 cursor-pointer"
                     >
                       Parse Bills ({bulkText.split('\n').filter((l) => l.trim()).length})
                     </button>
@@ -401,37 +434,35 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
               ) : (
                 /* Individual Bill Input Rows */
                 <div className="space-y-2">
+                  <div className="flex items-center gap-2 px-2 text-[10px] font-mono uppercase tracking-wider text-[#727272]">
+                    <span className="w-24 sm:w-28">Bill #</span>
+                    <span className="flex-1">Title</span>
+                    <span className="w-7"></span>
+                  </div>
                   {poolBills.map((bill) => (
                     <div
                       key={bill.id}
-                      className="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/90 shadow-2xs"
+                      className="flex items-center gap-2 p-2 rounded-xl bg-[#181818] border border-white/[0.07]"
                     >
                       <input
                         type="text"
                         value={bill.billNumber}
                         onChange={(e) => handleUpdatePoolBill(bill.id, 'billNumber', e.target.value)}
                         placeholder=""
-                        className="w-24 sm:w-28 font-mono text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#006948]"
+                        className="w-24 sm:w-28 text-xs font-bold text-white bg-[#242424] border border-white/[0.1] rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#1ED760]"
                       />
                       <input
                         type="text"
                         value={bill.title}
                         onChange={(e) => handleUpdatePoolBill(bill.id, 'title', e.target.value)}
                         placeholder=""
-                        className="flex-1 text-xs text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-[#006948]"
-                      />
-                      <input
-                        type="text"
-                        value={bill.authorSchool || ''}
-                        onChange={(e) => handleUpdatePoolBill(bill.id, 'authorSchool', e.target.value)}
-                        placeholder=""
-                        className="w-28 sm:w-36 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#006948] hidden sm:block"
+                        className="flex-1 text-xs text-white bg-[#242424] border border-white/[0.1] rounded-lg px-3 py-1.5 placeholder-[#727272] focus:outline-none focus:border-[#1ED760]"
                       />
                       <button
                         type="button"
                         onClick={() => handleRemovePoolBill(bill.id)}
                         disabled={poolBills.length <= 1}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-30"
+                        className="p-1.5 text-[#B3B3B3] hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors disabled:opacity-30 cursor-pointer"
                         title="Delete bill"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -440,24 +471,26 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                   ))}
                 </div>
               )}
-            </TabsContent>
+            </div>
+          )}
 
           {/* ========================================================
               STEP 2: NOMINATE DOCKETS & REORDER BILLS
               ======================================================== */}
-          <TabsContent value="nominate" className="space-y-4 mt-0">
+          {step === 'nominate' && (
+            <div className="space-y-4 mt-0">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Nominated Dockets</h4>
-                  <p className="text-xs text-slate-500">
-                    Senators nominate different docket sequences. Arrange each docket's order using ▲/▼ buttons.
+                  <h4 className="font-bold text-white text-sm">Nominated Dockets</h4>
+                  <p className="text-xs text-[#B3B3B3]">
+                    Senators nominate different docket sequences. Arrange each docket's order using the arrows.
                   </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleAddSlate}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#006948] hover:bg-[#005137] text-white font-mono font-bold text-xs transition-all shadow-xs flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold text-xs transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Nominate Docket</span>
@@ -473,20 +506,20 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                   return (
                     <div
                       key={slate.id}
-                      className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between space-y-3 shadow-xs"
+                      className="bg-[#181818] border border-white/[0.07] rounded-xl p-4 flex flex-col justify-between space-y-3"
                     >
                       {/* Slate Header */}
-                      <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
                         <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span className="shrink-0 w-6 h-6 rounded-lg bg-slate-200 text-slate-800 font-mono text-xs font-bold flex items-center justify-center">
+                          <span className="shrink-0 w-6 h-6 rounded-lg bg-[#242424] text-white text-xs font-bold flex items-center justify-center">
                             {String.fromCharCode(65 + sIdx)}
                           </span>
                           <input
                             type="text"
                             value={slate.name}
                             onChange={(e) => handleUpdateSlateName(slate.id, e.target.value)}
-                            placeholder=""
-                            className="font-bold text-xs text-slate-900 bg-white border border-slate-200 rounded-lg px-2.5 py-1 flex-1 focus:outline-none focus:border-[#006948]"
+                            placeholder="Docket Name"
+                            className="font-bold text-xs text-white bg-[#242424] border border-white/[0.1] rounded-lg px-2.5 py-1 flex-1 focus:outline-none focus:border-[#1ED760]"
                           />
                         </div>
 
@@ -494,7 +527,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRemoveSlate(slate.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                            className="p-1 text-[#B3B3B3] hover:text-rose-400 rounded cursor-pointer"
                             title="Remove docket nomination"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -511,14 +544,14 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                           return (
                             <div
                               key={bId}
-                              className="p-2 rounded-xl bg-white border border-slate-200/90 flex items-center justify-between gap-2 shadow-2xs text-xs"
+                              className="p-2 rounded-lg bg-[#242424] border border-white/[0.05] flex items-center justify-between gap-2 text-xs"
                             >
                               <div className="flex items-center gap-2 min-w-0">
-                                <span className="font-mono font-bold text-[11px] text-[#006948] shrink-0 w-5 text-center">
+                                <span className="font-bold text-[11px] text-[#1ED760] shrink-0 w-5 text-center">
                                   #{bIdx + 1}
                                 </span>
                                 <div className="truncate">
-                                  <span className="font-bold text-slate-900 truncate">
+                                  <span className="font-semibold text-white truncate">
                                     {bill.title || bill.billNumber}
                                   </span>
                                 </div>
@@ -530,7 +563,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                                   type="button"
                                   disabled={bIdx === 0}
                                   onClick={() => handleMoveBillInSlate(slate.id, bId, 'up')}
-                                  className="w-6 h-6 rounded flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-20"
+                                  className="w-6 h-6 rounded flex items-center justify-center text-[#B3B3B3] hover:text-white hover:bg-white/10 disabled:opacity-20 cursor-pointer"
                                   title="Move Up"
                                 >
                                   <ChevronUp className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -539,7 +572,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                                   type="button"
                                   disabled={bIdx === slate.billIds.length - 1}
                                   onClick={() => handleMoveBillInSlate(slate.id, bId, 'down')}
-                                  className="w-6 h-6 rounded flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-20"
+                                  className="w-6 h-6 rounded flex items-center justify-center text-[#B3B3B3] hover:text-white hover:bg-white/10 disabled:opacity-20 cursor-pointer"
                                   title="Move Down"
                                 >
                                   <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -553,26 +586,22 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                   );
                 })}
               </div>
-            </TabsContent>
+            </div>
+          )}
 
           {/* ========================================================
               STEP 3: VOTING ON DOCKETS & ADOPTING OFFICIAL ORDER
               ======================================================== */}
-          <TabsContent value="vote" className="space-y-4 mt-0">
+          {step === 'vote' && (
+            <div className="space-y-4 mt-0">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Chamber Voting on Dockets</h4>
-                  <p className="text-xs text-slate-500 font-mono">
+                  <h4 className="font-bold text-white text-sm">Chamber Voting on Dockets</h4>
+                  <p className="text-xs text-[#B3B3B3]">
                     {presentSenators} voting members present • Majority threshold is {majorityThreshold} Ayes
                   </p>
                 </div>
               </div>
-
-              <SelectionGroup
-                aria-label="Selected docket winner" value={activeWinner?.id || ''} onValueChange={setSelectedWinnerId}
-                disabled={isSubmitting}
-                options={slates.map((slate, index) => ({ value: slate.id, label: slate.name || ('Docket ' + String.fromCharCode(65 + index)) }))}
-              />
 
               {/* Vote Cards Grid */}
               <div className="space-y-3">
@@ -580,43 +609,45 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                   const billMap = new Map<string, PoolBillItem>();
                   validPoolBills.forEach((b) => billMap.set(b.id, b));
                   const hasPassedMajority = slate.ayes >= majorityThreshold;
-                  const isCurrentSelectedWinner = activeWinner?.id === slate.id;
+                  const isCurrentSelectedWinner = Boolean(activeWinner && activeWinner.id === slate.id);
 
                   return (
                     <div
                       key={slate.id}
-                      className={`p-4 rounded-2xl border-2 transition-all bg-white ${
+                      onClick={() => setSelectedWinnerId(slate.id)}
+                      className={`p-4 rounded-xl border-2 transition-all bg-[#181818] cursor-pointer ${
                         isCurrentSelectedWinner
-                          ? 'border-[#006948] shadow-xs'
-                          : 'border-slate-200'
+                          ? 'border-[#1ED760] shadow-xs'
+                          : 'border-white/[0.07] hover:border-white/20'
                       }`}
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-white/[0.07]">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm text-slate-900">
+                            <span className="font-bold text-sm text-white">
                               {slate.name}
                             </span>
-                            {hasPassedMajority && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-700 text-white">
-                                ADOPTED (MAJORITY)
+                            {isCurrentSelectedWinner && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#1ED760]/20 text-[#1ED760] border border-[#1ED760]/40 text-[10px] font-bold">
+                                Winning Docket
                               </span>
                             )}
-                            {isCurrentSelectedWinner && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium text-slate-600 bg-slate-100 border border-slate-200">
-                                Selected
+                            {hasPassedMajority && !isCurrentSelectedWinner && (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
+                                Majority Reached ({slate.ayes})
                               </span>
                             )}
                           </div>
-                          {/* Bill Sequence Summary */}
-                          <div className="text-xs font-mono text-slate-600 mt-1 flex items-center gap-1.5 flex-wrap">
-                            <span className="text-slate-400 font-medium">Sequence:</span>
+                          
+                          {/* Bills Sequence Preview */}
+                          <div className="text-xs text-[#B3B3B3] mt-1 flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[#727272]">Sequence:</span>
                             {slate.billIds.map((bId, bIdx) => {
                               const b = billMap.get(bId);
                               return (
                                 <span key={bId} className="inline-flex items-center">
-                                  <strong className="text-slate-800">{b ? b.billNumber : `#${bIdx + 1}`}</strong>
-                                  {bIdx < slate.billIds.length - 1 && <span className="text-slate-400 mx-1">→</span>}
+                                  <strong className="text-white">{b ? b.billNumber : `#${bIdx + 1}`}</strong>
+                                  {bIdx < slate.billIds.length - 1 && <span className="text-[#727272] mx-1">→</span>}
                                 </span>
                               );
                             })}
@@ -625,33 +656,35 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                       </div>
 
                       {/* Vote Tally Controls */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
+                      <div 
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex flex-wrap items-center justify-between gap-3 pt-3"
+                      >
                         <div className="flex items-center gap-4">
                           {/* Ayes Input */}
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-xs font-bold text-emerald-800">
+                            <span className="text-xs font-bold text-[#1ED760]">
                               Ayes (Yes):
                             </span>
-                            <div className="flex items-center border border-emerald-300 rounded-lg overflow-hidden bg-white shadow-2xs">
+                            <div className="flex items-center border border-[#1ED760]/40 rounded-full overflow-hidden bg-[#242424]">
                               <button
                                 type="button"
                                 onClick={() => handleAdjustVote(slate.id, 'ayes', -1)}
-                                className="px-2 py-1 text-emerald-700 hover:bg-emerald-50 font-bold"
+                                className="px-2.5 py-1 text-[#1ED760] hover:bg-white/10 font-bold cursor-pointer"
                               >
                                 -
                               </button>
                               <input
                                 type="number"
                                 min="0"
-                                max={presentSenators}
                                 value={slate.ayes}
                                 onChange={(e) => handleSetVoteDirect(slate.id, 'ayes', parseInt(e.target.value) || 0)}
-                                className="w-12 text-center font-mono font-bold text-emerald-900 text-sm focus:outline-none"
+                                className="w-12 text-center font-bold text-white text-sm focus:outline-none bg-transparent"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleAdjustVote(slate.id, 'ayes', 1)}
-                                className="px-2 py-1 text-emerald-700 hover:bg-emerald-50 font-bold"
+                                className="px-2.5 py-1 text-[#1ED760] hover:bg-white/10 font-bold cursor-pointer"
                               >
                                 +
                               </button>
@@ -660,29 +693,28 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
 
                           {/* Nays Input */}
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-xs font-bold text-rose-800">
+                            <span className="text-xs font-bold text-rose-400">
                               Nays (No):
                             </span>
-                            <div className="flex items-center border border-rose-300 rounded-lg overflow-hidden bg-white shadow-2xs">
+                            <div className="flex items-center border border-rose-500/40 rounded-full overflow-hidden bg-[#242424]">
                               <button
                                 type="button"
                                 onClick={() => handleAdjustVote(slate.id, 'nays', -1)}
-                                className="px-2 py-1 text-rose-700 hover:bg-rose-50 font-bold"
+                                className="px-2.5 py-1 text-rose-400 hover:bg-white/10 font-bold cursor-pointer"
                               >
                                 -
                               </button>
                               <input
                                 type="number"
                                 min="0"
-                                max={presentSenators}
                                 value={slate.nays}
                                 onChange={(e) => handleSetVoteDirect(slate.id, 'nays', parseInt(e.target.value) || 0)}
-                                className="w-12 text-center font-mono font-bold text-rose-900 text-sm focus:outline-none"
+                                className="w-12 text-center font-bold text-white text-sm focus:outline-none bg-transparent"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleAdjustVote(slate.id, 'nays', 1)}
-                                className="px-2 py-1 text-rose-700 hover:bg-rose-50 font-bold"
+                                className="px-2.5 py-1 text-rose-400 hover:bg-white/10 font-bold cursor-pointer"
                               >
                                 +
                               </button>
@@ -694,7 +726,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleUnanimousConsent(slate.id)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-mono text-xs font-semibold transition-colors"
+                          className="px-3.5 py-1.5 rounded-full border border-white/[0.07] bg-[#242424] hover:bg-[#2a2a2a] text-[#B3B3B3] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
                         >
                           Unanimous Consent
                         </button>
@@ -703,19 +735,19 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                   );
                 })}
               </div>
-
-              </TabsContent>
+            </div>
+          )}
 
         </div>
 
         {/* Modal Footer Controls */}
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-between shrink-0 font-mono text-xs">
+        <div className="pt-3 border-t border-white/[0.07] flex items-center justify-between shrink-0 text-xs">
           <div>
             {step === 'nominate' && (
               <button
                 type="button"
                 onClick={() => setStep('pool')}
-                className="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-1 transition-colors"
+                className="px-3.5 py-2 rounded-full bg-transparent border border-[#727272] text-[#B3B3B3] hover:border-white hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Bills Pool</span>
@@ -726,7 +758,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
               <button
                 type="button"
                 onClick={() => setStep('nominate')}
-                className="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-1 transition-colors"
+                className="px-3.5 py-2 rounded-full bg-transparent border border-[#727272] text-[#B3B3B3] hover:border-white hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Nominate Dockets</span>
@@ -738,7 +770,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+              className="px-4 py-2 rounded-full bg-transparent border border-[#727272] text-[#B3B3B3] hover:border-white hover:text-white transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -748,7 +780,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                 type="button"
                 onClick={handleProceedToNominate}
                 disabled={validPoolBills.length === 0}
-                className="px-5 py-2.5 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                className="px-5 py-2.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <span>Nominate Dockets</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -760,7 +792,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                 type="button"
                 onClick={handleProceedToVote}
                 disabled={slates.length === 0}
-                className="px-5 py-2.5 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                className="px-5 py-2.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <span>Proceed to Chamber Vote</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -772,7 +804,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
                 type="button"
                 onClick={handleFinalAdopt}
                 disabled={isSubmitting || !activeWinner}
-                className="px-5 py-2.5 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                className="px-5 py-2.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <span>{isSubmitting ? 'Starting...' : 'Adopt Docket & Start Round'}</span>
                 <Check className="w-3.5 h-3.5" />
@@ -780,8 +812,7 @@ export const DocketNominationModal: React.FC<DocketNominationModalProps> = ({
             )}
           </div>
         </div>
-      </Tabs>
+      </div>
     </div>
   );
 };
-

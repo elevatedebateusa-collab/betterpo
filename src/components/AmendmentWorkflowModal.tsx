@@ -65,26 +65,26 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in font-sans">
-      <div className="relative w-full max-w-xl bg-white border border-[#CBD5E1] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in font-sans">
+      <div className="relative w-full max-w-xl bg-[#121212] border border-white/[0.07] rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-white">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 bg-slate-50/50">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-white/[0.07] bg-[#121212]">
           <div>
-            <h2 className="text-base font-bold text-slate-900 font-serif-editorial flex items-center gap-2">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
               Floor Amendment Workflow
               {activeAmendment && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-amber-100 text-amber-800 border border-amber-300">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40">
                   ACTIVE
                 </span>
               )}
             </h2>
-            <p className="text-xs text-slate-500 font-mono">
+            <p className="text-xs text-[#B3B3B3] font-mono">
               {activeBill ? `Target: ${activeBill.bill_number} - ${activeBill.title}` : 'No active bill set'}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -95,37 +95,37 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
           {activeAmendment ? (
             /* ACTIVE AMENDMENT STATE */
             <div className="space-y-5">
-              <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 sm:p-5 space-y-3">
+              <div className="bg-amber-950/40 border border-amber-800/60 rounded-lg p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-amber-900 font-bold text-sm">
+                  <div className="text-amber-200 font-bold text-sm">
                     Floor Amendment Pending Consideration
                   </div>
-                  <div className="text-xs text-amber-800 font-mono">
+                  <div className="text-xs text-amber-300/80 font-mono">
                     {activeAmendment.speeches_count} speeches given
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl p-3.5 border border-amber-200/80 space-y-1.5 shadow-xs">
-                  <div className="text-xs text-slate-500 font-mono">
-                    Author: <span className="text-slate-900 font-bold">{activeAmendment.author_name}</span>
+                <div className="bg-[#181818] rounded-lg p-3.5 border border-white/[0.07] space-y-1.5 shadow-xs">
+                  <div className="text-xs text-[#B3B3B3] font-mono">
+                    Author: <span className="text-white font-bold">{activeAmendment.author_name}</span>
                   </div>
-                  <div className="text-sm text-slate-800 font-medium whitespace-pre-wrap leading-relaxed">
+                  <div className="text-sm text-white font-medium whitespace-pre-wrap leading-relaxed">
                     &ldquo;{activeAmendment.text}&rdquo;
                   </div>
                 </div>
 
-                <p className="text-xs text-amber-800 leading-normal">
+                <p className="text-xs text-amber-300/90 leading-normal">
                   {amendmentStage === 'pending_second' ? 'The motion to consider this amendment requires a one-third vote before debate begins.' : amendmentStage === 'debate' ? 'Debate is restricted to this amendment. Use the normal speech controls; each recognized speech is recorded as amendment debate.' : amendmentStage === 'previous_question' ? 'Previous question has been moved. A two-thirds vote is required before the amendment is put to a final vote.' : 'Previous question passed. The amendment now requires a simple majority vote.'}
                 </p>
 
-                {amendmentStage === 'pending_second' && <button type="button" disabled={submitting} onClick={() => onRequestVote('Motion to Consider Amendment (1/3)', 'one_third')} className="w-full px-4 py-3 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-bold text-xs disabled:opacity-50">Record 1/3 Vote to Consider Amendment</button>}
-                {amendmentStage === 'debate' && <button type="button" disabled={submitting} onClick={() => onRequestVote('Previous Question on Amendment (2/3)', 'two_thirds')} className="w-full px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs disabled:opacity-50">Move to Previous Question (2/3)</button>}
-                {amendmentStage === 'previous_question' && <button type="button" disabled={submitting} onClick={() => onRequestVote('Adoption of Amendment (Simple Majority)', 'majority')} className="w-full px-4 py-3 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-bold text-xs disabled:opacity-50">Vote on Amendment (Simple Majority)</button>}
+                {amendmentStage === 'pending_second' && <button type="button" disabled={submitting} onClick={() => onRequestVote('Motion to Consider Amendment (1/3)', 'one_third')} className="w-full px-4 py-3 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold text-xs disabled:opacity-50">Record 1/3 Vote to Consider Amendment</button>}
+                {amendmentStage === 'debate' && <button type="button" disabled={submitting} onClick={() => onRequestVote('Previous Question on Amendment (2/3)', 'two_thirds')} className="w-full px-4 py-3 rounded-full bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs disabled:opacity-50">Move to Previous Question (2/3)</button>}
+                {amendmentStage === 'previous_question' && <button type="button" disabled={submitting} onClick={() => onRequestVote('Adoption of Amendment (Simple Majority)', 'majority')} className="w-full px-4 py-3 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold text-xs disabled:opacity-50">Vote on Amendment (Simple Majority)</button>}
               </div>
 
               {/* Vote notes input */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">
+                <label className="text-xs font-bold text-[#B3B3B3]">
                   Vote Outcome Notes / Tally (Optional)
                 </label>
                 <input
@@ -133,7 +133,7 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
                   placeholder=""
                   value={voteNotes}
                   onChange={(e) => setVoteNotes(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948]"
+                  className="w-full bg-[#242424] border border-transparent rounded-md px-3.5 py-2.5 text-xs text-white placeholder-[#727272] focus:outline-none focus:border-[#1ED760]"
                 />
               </div>
 
@@ -143,7 +143,7 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
                   type="button"
                   disabled={submitting}
                   onClick={() => handleConclude(true)}
-                  className="px-4 py-3 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-bold text-xs shadow-xs transition-all active:scale-[0.98] disabled:opacity-50 text-center"
+                  className="px-4 py-3 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold text-xs shadow-xs transition-all active:scale-[0.98] disabled:opacity-50 text-center"
                 >
                   Adopt Amendment (Passed)
                 </button>
@@ -152,7 +152,7 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
                   type="button"
                   disabled={submitting}
                   onClick={() => handleConclude(false)}
-                  className="px-4 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition-all active:scale-[0.98] disabled:opacity-50 text-center"
+                  className="px-4 py-3 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-xs transition-all active:scale-[0.98] disabled:opacity-50 text-center"
                 >
                   Reject Amendment (Failed)
                 </button>
@@ -162,15 +162,15 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
             /* NEW AMENDMENT CREATION */
             <form onSubmit={handleStart} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
+                <label className="text-xs font-bold text-[#B3B3B3] flex items-center justify-between">
                   <span>Amendment Author (Senator)</span>
-                  <span className="text-[11px] text-slate-400 font-mono font-normal">{presentReps.length} senators present</span>
+                  <span className="text-[11px] text-[#727272] font-mono font-normal">{presentReps.length} senators present</span>
                 </label>
                 <select
                   required
                   value={authorId}
                   onChange={(e) => setAuthorId(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948]"
+                  className="w-full bg-[#242424] border border-transparent rounded-md px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#1ED760]"
                 >
                   <option value="">Select author...</option>
                   {presentReps.map((rep) => (
@@ -182,7 +182,7 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">
+                <label className="text-xs font-bold text-[#B3B3B3]">
                   Amendment Text / Changes
                 </label>
                 <textarea
@@ -191,12 +191,12 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
                   placeholder=""
                   value={amendmentText}
                   onChange={(e) => setAmendmentText(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] resize-none font-mono"
+                  className="w-full bg-[#242424] border border-transparent rounded-md px-3.5 py-2.5 text-xs text-white placeholder-[#727272] focus:outline-none focus:border-[#1ED760] resize-none font-mono"
                 />
               </div>
 
-              <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 text-[11px] text-slate-600 space-y-1">
-                <div className="font-bold text-slate-800">
+              <div className="bg-[#181818] rounded-lg p-3.5 border border-white/[0.07] text-[11px] text-[#B3B3B3] space-y-1">
+                <div className="font-bold text-white">
                   NSDA Parliamentary Rule Reminder:
                 </div>
                 <p className="leading-relaxed">
@@ -204,18 +204,18 @@ export const AmendmentWorkflowModal: React.FC<AmendmentWorkflowModalProps> = ({
                 </p>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+              <div className="pt-3 flex items-center justify-end gap-3 border-t border-white/[0.07]">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                  className="px-4 py-2 rounded-full text-xs font-semibold text-[#B3B3B3] hover:text-white border border-[#727272] hover:border-white transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || !authorId || !amendmentText.trim()}
-                  className="px-5 py-2.5 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-bold text-xs shadow-xs transition-all active:scale-[0.98] disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold text-xs shadow-xs transition-all active:scale-[0.98] disabled:opacity-50"
                 >
                   Introduce Floor Amendment
                 </button>

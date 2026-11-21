@@ -1,9 +1,22 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ChamberLanding } from './pages/ChamberLanding';
 import { PODashboard } from './pages/PODashboard';
 import { SpectatorBoard } from './pages/SpectatorBoard';
 import { AdminMetricsView } from './pages/AdminMetricsView';
+import { GuidePage } from './pages/GuidePage';
+import { ScriptPage } from './pages/ScriptPage';
+import { AboutPage } from './pages/AboutPage';
+
+// Detect whether BetterPO is running in local preview (e.g. VS Code Live Preview on port 3000),
+// a static server, or file:// URL so it uses HashRouter and avoids basename mismatch / reload loops
+const isStaticOrPreview =
+  typeof window !== 'undefined' &&
+  (window.location.protocol === 'file:' ||
+    window.location.port === '3000' ||
+    window.location.port === '5500' ||
+    window.location.pathname.includes('.html') ||
+    window.location.pathname.includes('/OneDrive/'));
 
 // -------------------------------------------------------------
 // Lightweight Error Boundary to catch component render errors
@@ -38,7 +51,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   };
 
   handleGoHome = () => {
-    window.location.href = '/';
+    if (isStaticOrPreview) {
+      window.location.hash = '#/';
+    } else {
+      window.location.href = '/';
+    }
   };
 
   render() {
@@ -100,13 +117,20 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 // Root Application Routing
 // -------------------------------------------------------------
 export const App: React.FC = () => {
+  const RouterComponent = isStaticOrPreview ? HashRouter : BrowserRouter;
+
   return (
     <ErrorBoundary>
-      <BrowserRouter>
+      <RouterComponent>
         <Routes>
           {/* Landing, Role Select, Creation & Join */}
           <Route path="/" element={<ChamberLanding />} />
-          <Route path="/index.html" element={<Navigate to="/" replace />} />
+          <Route path="/index.html" element={<ChamberLanding />} />
+
+          {/* High-Intent SEO Content & Educational Guides */}
+          <Route path="/guide" element={<GuidePage />} />
+          <Route path="/script" element={<ScriptPage />} />
+          <Route path="/about" element={<AboutPage />} />
 
           {/* PO Controller View */}
           <Route path="/room/:code/po" element={<PODashboard />} />
@@ -120,7 +144,7 @@ export const App: React.FC = () => {
           {/* Catch-all fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
+      </RouterComponent>
     </ErrorBoundary>
   );
 };

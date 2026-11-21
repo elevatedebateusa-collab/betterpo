@@ -720,11 +720,11 @@ export const AdminMetricsView: React.FC = () => {
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
                             <a
-                              href={`/room/${room.code}/po#${room.po_passcode}`}
+                              href={`/room/${room.code}/po`}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-[11px] font-bold border border-emerald-500/30 transition-colors"
-                              title="Open PO Controller directly with saved passcode"
+                              title="Open PO Controller"
                             >
                               <span>PO Console</span>
                             </a>

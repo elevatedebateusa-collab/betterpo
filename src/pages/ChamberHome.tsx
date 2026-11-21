@@ -24,7 +24,6 @@ export const ChamberHome: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [chamberName, setChamberName] = useState<string>('');
   const [roomCode, setRoomCode] = useState<string>('');
-  const [poPasscode, setPoPasscode] = useState<string>('');
   const [rosterRaw, setRosterRaw] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -45,13 +44,8 @@ export const ChamberHome: React.FC = () => {
     return `CH-${num}`;
   };
 
-  const generatePasscode = () => {
-    return 'po-' + Math.floor(1000 + Math.random() * 9000);
-  };
-
   useEffect(() => {
     setRoomCode(generateRoomCode());
-    setPoPasscode(generatePasscode());
 
     try {
       const stored = localStorage.getItem('elevate_recent_chambers');
@@ -87,7 +81,7 @@ export const ChamberHome: React.FC = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chamberName.trim() || !roomCode.trim() || !poPasscode.trim()) {
+    if (!chamberName.trim() || !roomCode.trim()) {
       setErrorMessage('Please fill in all chamber information.');
       return;
     }
@@ -99,12 +93,9 @@ export const ChamberHome: React.FC = () => {
       const { room } = await chamberService.createRoom(
         chamberName,
         roomCode,
-        poPasscode,
+        '',
         parsedRoster
       );
-
-      // Save PO authorization locally
-      localStorage.setItem(`elevate_po_passcode_${room.code}`, poPasscode.trim());
 
       // Save to recent
       const updated = [
@@ -363,32 +354,17 @@ export const ChamberHome: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Chamber Code (Share with Room)
-                  </label>
-                  <input
-                    type="text"
-                    value={roomCode}
-                    onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                    required
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-amber-400 uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    PO Passcode (Secret Key)
-                  </label>
-                  <input
-                    type="text"
-                    value={poPasscode}
-                    onChange={(e) => setPoPasscode(e.target.value)}
-                    required
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-sky-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Chamber Code (Share with Room)
+                </label>
+                <input
+                  type="text"
+                  value={roomCode}
+                  onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                  required
+                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-amber-400 uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                />
               </div>
 
               <div>

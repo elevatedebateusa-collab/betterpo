@@ -52,6 +52,8 @@ export interface Room {
   name: string;
   po_passcode: string;
   status: RoomStatus;
+  adjourned_at?: string | null;
+  floor_intervals?: FloorInterval[];
   current_legislation: string;
   current_speaker_id: string | null;
   active_bill_id: string | null;
@@ -67,6 +69,12 @@ export interface Room {
   timer_updated_at?: string;
   timer_mode?: TimerMode;
   created_at: string;
+}
+
+export interface FloorInterval {
+  bill_id: string;
+  started_at: string;
+  ended_at: string | null;
 }
 
 export interface PlatformMetrics {
@@ -92,7 +100,7 @@ export function calculateCurrentTimer(room: Room | null | undefined): {
   const duration = room.timer_duration ?? 190;
   const mode = (room.timer_mode as TimerMode) || 'speech';
 
-  if (status !== 'running' || !room.timer_updated_at) {
+  if (room.status === 'adjourned' || status !== 'running' || !room.timer_updated_at) {
     return {
       secondsLeft: remaining,
       isRunning: false,
@@ -148,6 +156,8 @@ export interface TimerBroadcastPayload {
   questioner_name?: string | null;
   mode: 'speech' | 'dq' | 'question' | 'recess' | 'custom';
   timestamp: number;
+  active_bill_id?: string | null;
+  current_legislation?: string | null;
 }
 
 export const DEFAULT_CHAMBER_SETTINGS: ChamberSettings = {
@@ -285,17 +295,32 @@ export function saveStoredEvents(events: RoundEvent[]) {
   localSyncChannel?.postMessage({ type: 'EVENTS_UPDATE', data: events });
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const timerBroadcastChannels = new Map<string, any>();
+
+function getTimerBroadcastChannel(roomCode: string) {
+  if (!isSupabaseConfigured || !supabase) return null;
+  let ch = timerBroadcastChannels.get(roomCode);
+  if (!ch) {
+    ch = supabase.channel(`timer_${roomCode}`);
+    ch.subscribe();
+    timerBroadcastChannels.set(roomCode, ch);
+  }
+  return ch;
+}
+
 export function broadcastTimerState(payload: TimerBroadcastPayload) {
   if (isSupabaseConfigured && supabase) {
-    const channel = supabase.channel(`timer_${payload.room_code}`);
-    channel.send({
-      type: 'broadcast',
-      event: 'timer_ping',
-      payload,
-    });
-  } else {
-    localSyncChannel?.postMessage({ type: 'TIMER_BROADCAST', data: payload });
+    const channel = getTimerBroadcastChannel(payload.room_code);
+    if (channel) {
+      channel.send({
+        type: 'broadcast',
+        event: 'timer_ping',
+        payload,
+      });
+    }
   }
+  localSyncChannel?.postMessage({ type: 'TIMER_BROADCAST', data: payload });
 }
 
 export function subscribeToLocalSync(callback: (msg: { type: string; data: unknown }) => void) {

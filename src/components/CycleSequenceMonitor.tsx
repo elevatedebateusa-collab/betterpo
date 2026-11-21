@@ -3,8 +3,6 @@ import {
   ArrowLeftRight, 
   AlertTriangle, 
   FileText, 
-  RotateCcw,
-  Vote,
   Paperclip
 } from 'lucide-react';
 import type { Bill, Room } from '../lib/supabase';
@@ -12,7 +10,7 @@ import type { Bill, Room } from '../lib/supabase';
 interface CycleSequenceMonitorProps {
   room: Room;
   activeBill: Bill | null;
-  onToggleBreakCycle: () => void;
+  onToggleBreakCycle?: () => void;
   onOpenDocket: () => void;
   onMoveToPreviousQuestion?: () => void;
 }
@@ -20,7 +18,6 @@ interface CycleSequenceMonitorProps {
 export const CycleSequenceMonitor: React.FC<CycleSequenceMonitorProps> = ({
   room,
   activeBill,
-  onToggleBreakCycle,
   onOpenDocket,
   onMoveToPreviousQuestion,
 }) => {
@@ -113,7 +110,7 @@ export const CycleSequenceMonitor: React.FC<CycleSequenceMonitorProps> = ({
           </span>
         </div>
 
-        {/* Action Controls: Previous Question (PQ) & Break Cycle Override */}
+        {/* Action Controls: Previous Question (PQ) */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Previous Question (PQ) Action */}
           <button
@@ -121,31 +118,7 @@ export const CycleSequenceMonitor: React.FC<CycleSequenceMonitorProps> = ({
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-mono font-bold text-xs shadow-sm transition-all"
             title="Move to Previous Question: Vote on bill and advance docket"
           >
-            <Vote className="w-3 h-3 text-emerald-400" />
             <span>PQ (Close Debate)</span>
-          </button>
-
-          <button
-            onClick={onToggleBreakCycle}
-            disabled={!activeBill}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-xs font-semibold transition-all border disabled:opacity-40 ${
-              isCycleBroken
-                ? 'bg-amber-500 text-white border-amber-600'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-            title={isCycleBroken ? 'Restore Strict Alternating Cycle' : 'Override cycle when no opposite senator rises'}
-          >
-            {isCycleBroken ? (
-              <>
-                <RotateCcw className="w-3 h-3" />
-                <span>Restore Cycle</span>
-              </>
-            ) : (
-              <>
-                <AlertTriangle className="w-3 h-3 text-amber-600" />
-                <span>Break Cycle</span>
-              </>
-            )}
           </button>
         </div>
       </div>

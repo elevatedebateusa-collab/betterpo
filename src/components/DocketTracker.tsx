@@ -16,7 +16,6 @@ interface DocketTrackerProps {
   onAddBill: (billNumber: string, title: string, authorSchool: string) => Promise<void>;
   onSetActiveBill: (bill: Bill) => Promise<void>;
   onUpdateBillStatus: (billId: string, status: Bill['status']) => Promise<void>;
-  onToggleBreakCycle: (bill: Bill) => Promise<void>;
   onReorderBills?: (reorderedBills: Bill[]) => Promise<void> | void;
   onOpenNominationModal?: () => void;
 }
@@ -29,7 +28,6 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
   onAddBill,
   onSetActiveBill,
   onUpdateBillStatus,
-  onToggleBreakCycle,
   onReorderBills,
   onOpenNominationModal,
 }) => {
@@ -125,17 +123,17 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in font-sans">
-      <div className="bg-white border border-[#CBD5E1] rounded-2xl w-full max-w-2xl p-6 sm:p-7 shadow-2xl relative max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in font-sans">
+      <div className="bg-[#121212] border border-white/[0.07] rounded-lg w-full max-w-2xl p-6 sm:p-7 shadow-2xl relative max-h-[90vh] flex flex-col text-white">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/[0.07]">
           <div>
-            <h3 className="font-bold text-[#0A1128] text-lg tracking-tight">Chamber Docket & Bills Tracker</h3>
-            <p className="text-xs text-slate-500">Arrange docket order, view voting outcomes, and advance legislation</p>
+            <h3 className="font-bold text-white text-lg tracking-tight">Chamber Docket & Bills Tracker</h3>
+            <p className="text-xs text-[#B3B3B3]">Arrange docket order, view voting outcomes, and advance legislation</p>
           </div>
           <button 
             onClick={onClose} 
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#B3B3B3] hover:text-white hover:bg-white/10 transition-colors"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -155,7 +153,7 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
               <button
                 type="button"
                 onClick={onOpenNominationModal}
-                className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-xs transition-colors active:scale-[0.98]"
+                className="px-3.5 py-2 rounded-full bg-[#242424] hover:bg-[#2a2a2a] text-[#B3B3B3] hover:text-white border border-white/[0.07] font-semibold text-xs transition-colors active:scale-[0.98]"
                 title="Open Docket Nominations & Voting Workflow"
               >
                 <span>Nominate Docket</span>
@@ -163,7 +161,7 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
             )}
             <button
               onClick={() => setShowAddForm(!showAddForm)}
-              className="px-4 py-2 rounded-xl bg-[#006948] hover:bg-[#005137] text-white font-semibold text-xs shadow-xs transition-colors active:scale-[0.98]"
+              className="px-4 py-2 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold text-xs shadow-xs transition-all active:scale-[0.98]"
             >
               <span>Add Bill to Docket</span>
             </button>
@@ -171,17 +169,17 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
         </div>
 
         {/* Informational Banner */}
-        <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2 mb-3 text-[11px] text-slate-600 flex items-center justify-between gap-2 font-mono">
+        <div className="bg-[#181818] border border-white/[0.07] rounded-md px-3.5 py-2 mb-3 text-[11px] text-[#B3B3B3] flex items-center justify-between gap-2 font-mono">
           <span>Drag bills or click ▲▼ to change docket order. Reordering does not affect the bill currently on the floor.</span>
         </div>
 
         {/* Add Bill Form */}
         {showAddForm && (
-          <form onSubmit={handleAdd} className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 mb-4 space-y-3.5 animate-fade-in text-xs shadow-xs">
-            <div className="font-bold text-slate-900 text-sm">New Docket Item</div>
+          <form onSubmit={handleAdd} className="bg-[#181818] border border-white/[0.07] rounded-lg p-4 sm:p-5 mb-4 space-y-3.5 animate-fade-in text-xs shadow-xs">
+            <div className="font-bold text-white text-sm">New Docket Item</div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Bill Number</label>
+                <label className="block text-[11px] font-semibold text-[#B3B3B3] mb-1">Bill Number</label>
                 <input
                   type="text"
                   placeholder=""
@@ -191,11 +189,11 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
                   value={billNumber}
                   onChange={(e) => setBillNumber(e.target.value)}
                   required
-                  className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-colors"
+                  className="w-full bg-[#242424] border border-transparent rounded-md px-3 py-2 text-white placeholder-[#727272] focus:outline-none focus:border-[#1ED760] transition-colors"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Bill Title</label>
+                <label className="block text-[11px] font-semibold text-[#B3B3B3] mb-1">Bill Title</label>
                 <input
                   type="text"
                   placeholder=""
@@ -205,40 +203,25 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required
-                  className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-colors"
+                  className="w-full bg-[#242424] border border-transparent rounded-md px-3 py-2 text-white placeholder-[#727272] focus:outline-none focus:border-[#1ED760] transition-colors"
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Author / School Affiliation (Optional)</label>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  placeholder=""
-                  autoComplete="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={authorSchool}
-                  onChange={(e) => setAuthorSchool(e.target.value)}
-                  className="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-colors"
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="px-4 py-2 rounded-lg bg-[#006948] hover:bg-[#005137] text-white font-semibold transition-colors shadow-xs disabled:opacity-50 active:scale-[0.98]"
-                  >
-                    Save to Docket
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddForm(false)}
-                    className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-medium transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="px-3.5 py-2 rounded-full bg-transparent border border-[#727272] hover:border-white text-white font-medium transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-4 py-2 rounded-full bg-[#1ED760] hover:bg-[#1fdf64] text-black font-bold transition-all disabled:opacity-50 active:scale-[0.98]"
+              >
+                Save to Docket
+              </button>
             </div>
           </form>
         )}
@@ -246,9 +229,9 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
         {/* Bills List */}
         <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
           {filteredBills.length === 0 ? (
-            <div className="py-14 text-center space-y-2 border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-              <p className="text-slate-700 font-medium text-xs">No bills found in this docket category.</p>
-              <p className="text-slate-400 text-[11px]">Click &quot;Add Bill to Docket&quot; above to introduce new legislation.</p>
+            <div className="py-14 text-center space-y-2 border border-dashed border-white/[0.07] rounded-lg bg-[#181818]/50">
+              <p className="text-white font-medium text-xs">No bills found in this docket category.</p>
+              <p className="text-[#B3B3B3] text-[11px]">Click &quot;Add Bill to Docket&quot; above to introduce new legislation.</p>
             </div>
           ) : (
             filteredBills.map((bill) => {
@@ -265,35 +248,35 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
                   onDragOver={(e) => handleDragOver(e, bill.id)}
                   onDrop={(e) => handleDrop(e, bill.id)}
                   onDragEnd={handleDragEnd}
-                  className={`p-3.5 sm:p-4 rounded-xl border transition-all ${
+                  className={`p-3.5 sm:p-4 rounded-lg transition-all ${
                     isBeingDragged
-                      ? 'opacity-30 border-2 border-dashed border-[#006948] scale-98'
+                      ? 'opacity-30 border-2 border-dashed border-[#1ED760] scale-98'
                       : isOver
-                      ? 'ring-2 ring-[#006948] bg-emerald-50/70 scale-[1.01] shadow-md'
+                      ? 'ring-2 ring-[#1ED760] bg-[#282828] scale-[1.01] shadow-md'
                       : isFloorActive
-                      ? 'bg-emerald-50/60 border-[#006948] ring-1 ring-[#006948]/30 shadow-xs'
-                      : 'bg-white border-slate-200 hover:border-slate-300 shadow-xs'
+                      ? 'bg-[#181818] ring-2 ring-[#1ED760] shadow-xs'
+                      : 'bg-[#181818] border-0 hover:bg-[#282828] shadow-xs'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-2.5">
                     <div className="flex items-start gap-2.5">
                       {/* Drag Handle & Order Stepper */}
-                      <div className="flex flex-col items-center justify-center shrink-0 pr-2 border-r border-slate-100 select-none">
+                      <div className="flex flex-col items-center justify-center shrink-0 pr-2 border-r border-white/[0.07] select-none">
                         <button
                           type="button"
                           onClick={() => handleMoveUp(bill.id)}
                           disabled={docketIndex <= 0}
-                          className="p-0.5 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 hover:bg-slate-100 transition-colors"
+                          className="p-0.5 rounded text-[#727272] hover:text-white disabled:opacity-20 hover:bg-white/10 transition-colors"
                           title="Move bill up in docket order"
                         >
                           <ChevronUp className="w-3.5 h-3.5" />
                         </button>
                         <div
-                          className="flex items-center gap-0.5 cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-700 py-0.5"
+                          className="flex items-center gap-0.5 cursor-grab active:cursor-grabbing text-[#727272] hover:text-white py-0.5"
                           title="Click and drag to reorder docket"
                         >
-                          <GripVertical className="w-3 h-3 text-slate-300" />
-                          <span className="font-mono text-[10.5px] font-bold text-slate-600">
+                          <GripVertical className="w-3 h-3 text-[#727272]" />
+                          <span className="font-mono tabular-nums text-[10.5px] font-bold text-[#B3B3B3]">
                             #{docketIndex + 1}
                           </span>
                         </div>
@@ -301,7 +284,7 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
                           type="button"
                           onClick={() => handleMoveDown(bill.id)}
                           disabled={docketIndex === -1 || docketIndex >= bills.length - 1}
-                          className="p-0.5 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 hover:bg-slate-100 transition-colors"
+                          className="p-0.5 rounded text-[#727272] hover:text-white disabled:opacity-20 hover:bg-white/10 transition-colors"
                           title="Move bill down in docket order"
                         >
                           <ChevronDown className="w-3.5 h-3.5" />
@@ -311,24 +294,24 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
                       {/* Bill Content */}
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-[#006948] text-sm font-serif-editorial">
+                          <span className="font-bold text-[#1ED760] text-sm">
                             {bill.bill_number}
                           </span>
 
                           {isFloorActive ? (
-                            <span className="text-xs font-bold font-mono uppercase tracking-wider text-[#006948]">
+                            <span className="text-xs font-bold font-mono uppercase tracking-wider text-[#1ED760]">
                               Active On Floor
                             </span>
                           ) : (
                             <span
                               className={`text-xs font-bold font-mono uppercase tracking-wider ${
                                 bill.status === 'passed'
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-400'
                                   : bill.status === 'failed'
-                                  ? 'text-rose-700'
+                                  ? 'text-rose-400'
                                   : bill.status === 'tabled'
-                                  ? 'text-slate-500'
-                                  : 'text-sky-700'
+                                  ? 'text-[#B3B3B3]'
+                                  : 'text-sky-400'
                               }`}
                             >
                               {bill.status}
@@ -336,62 +319,50 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
                           )}
 
                           {bill.cycle_broken && (
-                            <span className="text-xs font-bold font-mono text-amber-800">
+                            <span className="text-xs font-bold font-mono text-amber-400">
                               Cycle Broken
                             </span>
                           )}
                         </div>
 
-                        <div className="font-bold text-slate-900 text-sm">
+                        <div className="font-bold text-white text-sm">
                           {bill.title}
                         </div>
                         {bill.author_school && (
-                          <div className="text-[11px] text-slate-500 font-mono">
+                          <div className="text-[11px] text-[#B3B3B3] font-mono">
                             Affiliation: {bill.author_school}
                           </div>
                         )}
                       </div>
                     </div>
 
-                    <div className="text-right text-xs font-mono text-slate-500 shrink-0 self-start sm:self-auto">
-                      <span className="text-slate-900 font-bold">{bill.speech_count}</span> speeches given
+                    <div className="text-right text-xs font-mono text-[#B3B3B3] shrink-0 self-start sm:self-auto">
+                      <span className="text-white font-bold">{bill.speech_count}</span> speeches given
                     </div>
                   </div>
 
                   {/* Actions Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/[0.07] text-xs">
                     <div className="flex items-center gap-1.5">
                       {!isFloorActive && bill.status !== 'passed' && bill.status !== 'failed' && (
                         <button
                           onClick={() => onSetActiveBill(bill)}
-                          className="px-3 py-1.5 rounded-lg font-semibold bg-[#006948] hover:bg-[#005137] text-white transition-colors shadow-xs active:scale-[0.98] text-xs"
+                          className="px-3 py-1.5 rounded-full font-bold bg-[#1ED760] hover:bg-[#1fdf64] text-black transition-all shadow-xs active:scale-[0.98] text-xs"
                           title="Place this bill directly onto the chamber floor"
                         >
                           Set as Active Floor Bill
                         </button>
                       )}
-
-                      {/* Break / Restore Cycle */}
-                      <button
-                        onClick={() => onToggleBreakCycle(bill)}
-                        className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                          bill.cycle_broken
-                            ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
-                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        {bill.cycle_broken ? 'Restore Cycle' : 'Break Cycle'}
-                      </button>
                     </div>
 
                     {/* Voting Outcomes */}
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => onUpdateBillStatus(bill.id, 'passed')}
-                        className={`px-2.5 py-1 rounded-lg font-semibold text-xs border transition-colors ${
+                        className={`px-2.5 py-1 rounded-full font-semibold text-xs border transition-colors ${
                           bill.status === 'passed'
-                            ? 'bg-emerald-600 text-white border-emerald-600 font-bold'
-                            : 'bg-emerald-50 hover:bg-[#006948] text-[#006948] hover:text-white border border-emerald-200'
+                            ? 'bg-emerald-500 text-black border-emerald-500 font-bold'
+                            : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                         }`}
                         title="Mark Bill as Passed by Chamber"
                       >
@@ -399,10 +370,10 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
                       </button>
                       <button
                         onClick={() => onUpdateBillStatus(bill.id, 'failed')}
-                        className={`px-2.5 py-1 rounded-lg font-semibold text-xs border transition-colors ${
+                        className={`px-2.5 py-1 rounded-full font-semibold text-xs border transition-colors ${
                           bill.status === 'failed'
-                            ? 'bg-rose-600 text-white border-rose-600 font-bold'
-                            : 'bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200'
+                            ? 'bg-rose-500 text-white border-rose-500 font-bold'
+                            : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30'
                         }`}
                         title="Mark Bill as Failed / Voted Down"
                       >
@@ -410,10 +381,10 @@ export const DocketTracker: React.FC<DocketTrackerProps> = ({
                       </button>
                       <button
                         onClick={() => onUpdateBillStatus(bill.id, 'tabled')}
-                        className={`px-2.5 py-1 rounded-lg font-semibold text-xs border transition-colors ${
+                        className={`px-2.5 py-1 rounded-full font-semibold text-xs border transition-colors ${
                           bill.status === 'tabled'
-                            ? 'bg-slate-700 text-white border-slate-700 font-bold'
-                            : 'bg-slate-100 hover:bg-slate-700 text-slate-600 hover:text-white border border-slate-200'
+                            ? 'bg-white/20 text-white border-white/30 font-bold'
+                            : 'bg-white/5 hover:bg-white/10 text-[#B3B3B3] border border-white/10'
                         }`}
                         title="Table Bill"
                       >

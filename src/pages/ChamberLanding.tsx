@@ -9,13 +9,13 @@ import {
   ChevronLeft,
   Copy,
   Check,
-  Share2,
-  Play
+  Share2
 } from 'lucide-react';
 import { chamberService } from '../lib/chamberService';
 import { parseTabroomRecencyList, type ParsedSenator } from '../lib/rosterParser';
 import { BetterPOLogoSvg } from '../components/BetterPOLogoSvg';
 import { GavelTappingLoader } from '../components/GavelTappingLoader';
+import { SEOFooter } from '../components/SEOFooter';
 
 export const ChamberLanding: React.FC = () => {
   const navigate = useNavigate();
@@ -51,7 +51,6 @@ export const ChamberLanding: React.FC = () => {
 
   // Presiding Officer Setup State
   const [chamberName, setChamberName] = useState<string>('');
-  const [adminPin, setAdminPin] = useState<string>('');
   const [rosterText, setRosterText] = useState<string>('');
   const [senatorsList, setSenatorsList] = useState<ParsedSenator[]>([]);
   const [isCreatingChamber, setIsCreatingChamber] = useState<boolean>(false);
@@ -119,6 +118,24 @@ export const ChamberLanding: React.FC = () => {
     setSenatorsList((prev) => [...prev, newSen]);
   };
 
+  const handleAutoNumberSenators = () => {
+    setSenatorsList((prev) =>
+      prev.map((s, idx) => ({ ...s, recency: idx + 1 }))
+    );
+  };
+
+  const handleSortSenatorsByRecency = () => {
+    setSenatorsList((prev) =>
+      [...prev].sort((a, b) => (Number(a.recency) || 0) - (Number(b.recency) || 0))
+    );
+  };
+
+  const handleReverseSenators = () => {
+    setSenatorsList((prev) =>
+      [...prev].reverse().map((s, idx) => ({ ...s, recency: idx + 1 }))
+    );
+  };
+
   // Handle Spectator Join
   const handleSpectatorJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,7 +173,6 @@ export const ChamberLanding: React.FC = () => {
     setCreateError(null);
 
     try {
-      const pin = adminPin.trim() || generateRandomPin();
       const code = generateRandomPin();
 
       let validSenators = senatorsList
@@ -164,7 +180,7 @@ export const ChamberLanding: React.FC = () => {
         .map((s, idx) => ({
           name: s.name.trim(),
           school: s.school.trim(),
-          initialRecency: s.recency !== undefined && !isNaN(s.recency) ? s.recency : idx + 1,
+          initialRecency: Number(s.recency) > 0 ? Number(s.recency) : idx + 1,
         }));
 
       if (validSenators.length === 0 && rosterText.trim().length > 0) {
@@ -172,26 +188,26 @@ export const ChamberLanding: React.FC = () => {
         validSenators = parsed.map((s, idx) => ({
           name: s.name.trim(),
           school: s.school.trim(),
-          initialRecency: s.recency !== undefined && !isNaN(s.recency) ? s.recency : idx + 1,
+          initialRecency: Number(s.recency) > 0 ? Number(s.recency) : idx + 1,
         }));
       }
 
       const { room } = await chamberService.createRoom(
         chamberName.trim(),
         code,
-        pin,
+        '',
         validSenators
       );
 
       setCreatedChamberInfo({
         code: room.code,
-        pin,
+        pin: '',
         chamberName: room.name,
         debaterCount: validSenators.length,
         firstBillTitle: 'Awaiting Docket Nominations',
         confirmedRoster: [...validSenators]
-          .sort((a, b) => a.initialRecency - b.initialRecency)
-          .map((s) => ({ name: s.name, school: s.school, recency: s.initialRecency })),
+          .sort((a, b) => (Number(a.initialRecency) || 0) - (Number(b.initialRecency) || 0))
+          .map((s) => ({ name: s.name, school: s.school, recency: Number(s.initialRecency) || 1 })),
       });
       setIsCreatingChamber(false);
     } catch (err: unknown) {
@@ -202,7 +218,7 @@ export const ChamberLanding: React.FC = () => {
 
   const handleStartRound = () => {
     if (!createdChamberInfo) return;
-    navigate(`/room/${createdChamberInfo.code}/po#${createdChamberInfo.pin}`);
+    navigate(`/room/${createdChamberInfo.code}/po`);
   };
 
   const isLogoMovedUp = animStage === 'settled_title' || animStage === 'options_visible';
@@ -441,38 +457,6 @@ export const ChamberLanding: React.FC = () => {
                         />
                       </div>
 
-                      {/* Secret Admin PIN */}
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <label className="font-field-header text-sm font-semibold text-slate-900 tracking-tight">
-                            PO Admin Passcode (4-6 Digits)
-                          </label>
-                          <span className="font-sans text-[11px] text-slate-400">
-                            Restricts gavel control to you (optional)
-                          </span>
-                        </div>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            maxLength={6}
-                            placeholder=""
-                            autoComplete="off"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            value={adminPin}
-                            onChange={(e) => setAdminPin(e.target.value)}
-                            className="w-full bg-white border border-slate-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-3.5 py-2 text-sm font-sans text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setAdminPin(generateRandomPin())}
-                            className="absolute right-2 top-1.5 h-7 px-2.5 text-[11px] font-medium rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
-                          >
-                            Randomize
-                          </button>
-                        </div>
-                      </div>
-
                       {/* Roster Ingest Textarea */}
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
@@ -511,6 +495,30 @@ export const ChamberLanding: React.FC = () => {
                             </div>
 
                             <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={handleAutoNumberSenators}
+                                className="h-7 px-2.5 text-xs font-medium rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+                                title="Auto-number recency order to 1..N"
+                              >
+                                Auto-Number (1..N)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSortSenatorsByRecency}
+                                className="h-7 px-2.5 text-xs font-medium rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+                                title="Sort list by recency order ascending"
+                              >
+                                Sort Order
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleReverseSenators}
+                                className="h-7 px-2.5 text-xs font-medium rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+                                title="Flip / reverse order (e.g. for Round 2 flipped precedence)"
+                              >
+                                Reverse
+                              </button>
                               <button
                                 type="button"
                                 onClick={handleAddSenator}
@@ -687,9 +695,9 @@ export const ChamberLanding: React.FC = () => {
                       </span>
                     </div>
                     <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <span className="text-slate-500 text-[10px] uppercase font-semibold block">PO Passcode (Private)</span>
+                      <span className="text-slate-500 text-[10px] uppercase font-semibold block">Chamber Access</span>
                       <span className="font-bold text-[#006948] text-sm">
-                        PIN: {createdChamberInfo.pin}
+                        Direct PO Access
                       </span>
                     </div>
                   </div>
@@ -708,14 +716,14 @@ export const ChamberLanding: React.FC = () => {
                       <p className="text-[11px] text-slate-500 font-sans leading-relaxed">
                         Recognition priority at round start will strictly follow this official recency order:
                       </p>
-                      <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1 font-sans text-xs">
+                      <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1 font-sans text-xs">
                         {createdChamberInfo.confirmedRoster.map((sen, idx) => (
                           <div
                             key={idx}
-                            className="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200"
+                            className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 gap-3 hover:border-slate-300 transition-colors"
                           >
-                            <div className="flex items-center gap-2.5 truncate">
-                              <span className="w-6 h-5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-[10px] text-slate-700 flex items-center justify-center tabular-nums">
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <span className="min-w-[32px] h-6 px-1.5 rounded-md bg-slate-100 border border-slate-200 font-mono font-bold text-[11px] text-slate-700 flex items-center justify-center tabular-nums shrink-0">
                                 #{sen.recency}
                               </span>
                               <span className="font-semibold text-slate-900 truncate">
@@ -723,7 +731,7 @@ export const ChamberLanding: React.FC = () => {
                               </span>
                             </div>
                             {sen.school && (
-                              <span className="text-[11px] text-slate-500 truncate max-w-[140px]">
+                              <span className="text-[11px] text-slate-500 truncate max-w-[160px] shrink-0 text-right">
                                 {sen.school}
                               </span>
                             )}
@@ -740,9 +748,7 @@ export const ChamberLanding: React.FC = () => {
                       onClick={handleStartRound}
                       variant="primary" size="default" className="w-full"
                     >
-                      <Play className="w-4 h-4 fill-current text-[#10B981]" />
                       <span>START ROUND</span>
-                      <ArrowRight className="w-4 h-4 ml-1" />
                     </EclipseButton>
                   </div>
                 </div>
@@ -752,6 +758,7 @@ export const ChamberLanding: React.FC = () => {
           </div>
         </div>
       </main>
+      <SEOFooter />
     </div>
   );
 };

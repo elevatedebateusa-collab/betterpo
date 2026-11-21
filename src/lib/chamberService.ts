@@ -24,14 +24,15 @@ import type {
   PlatformMetrics 
 } from './supabase';
 import { sortRepresentatives } from './precedence';
+import { trackFloorIntervals } from './sessionSummary';
 
 export const chamberService = {
   // Create Room & Initial Roster
   async createRoom(
     name: string,
     code: string,
-    poPasscode: string,
-    rosterEntries: Array<{ name: string; school: string; initialRecency?: number }>
+    poPasscode: string = '',
+    rosterEntries: Array<{ name: string; school: string; initialRecency?: number }> = []
   ): Promise<{ room: Room; representatives: Representative[] }> {
     const cleanCode = code.trim().toUpperCase();
 
@@ -176,10 +177,23 @@ export const chamberService = {
         .single();
 
       if (error) throw error;
-      return data as Room;
+      const updatedRoom = data as Room;
+      try {
+        const rooms = getStoredRooms();
+        saveStoredRooms(rooms.map((r) => (r.id === roomId ? updatedRoom : r)));
+      } catch {
+        // safe fallback for storage quotas
+      }
+      return updatedRoom;
     } else {
       const rooms = getStoredRooms();
-      const updated = rooms.map((r) => (r.id === roomId ? { ...r, ...updates } : r));
+      const updated = rooms.map((r) => {
+        if (r.id !== roomId) return r;
+        if (r.status === 'adjourned') throw new Error('Reopen the session before changing floor activity.');
+        const next = { ...r, ...updates };
+        next.floor_intervals = trackFloorIntervals(r, next, updates.adjourned_at || new Date().toISOString());
+        return next;
+      });
       saveStoredRooms(updated);
       return updated.find((r) => r.id === roomId) || null;
     }
@@ -286,7 +300,7 @@ export const chamberService = {
     return sorted;
   },
 
-  async getBills(roomId: string): Promise<Bill[]> {
+  async getBills(roomId: string, strict = false): Promise<Bill[]> {
     let rawBills: Bill[] = [];
     if (isSupabaseConfigured && supabase) {
       const { data, error } = await supabase
@@ -297,6 +311,7 @@ export const chamberService = {
 
       if (error) {
         console.error('Error fetching bills:', error);
+        if (strict) throw error;
         rawBills = [];
       } else {
         rawBills = (data || []) as Bill[];
@@ -329,7 +344,14 @@ export const chamberService = {
         .single();
 
       if (error) throw error;
-      return data as Bill;
+      const createdBill = data as Bill;
+      try {
+        const bills = getStoredBills();
+        saveStoredBills([...bills.filter((b) => b.id !== createdBill.id), createdBill]);
+      } catch {
+        // safe fallback
+      }
+      return createdBill;
     } else {
       const newBill: Bill = {
         id: 'bill_' + Math.random().toString(36).substring(2, 9),
@@ -409,7 +431,14 @@ export const chamberService = {
         .single();
 
       if (error) throw error;
-      return data as Bill;
+      const updatedBill = data as Bill;
+      try {
+        const bills = getStoredBills();
+        saveStoredBills(bills.map((b) => (b.id === billId ? updatedBill : b)));
+      } catch {
+        // safe fallback
+      }
+      return updatedBill;
     } else {
       const bills = getStoredBills();
       const updated = bills.map((b) => (b.id === billId ? { ...b, ...updates } : b));
@@ -419,7 +448,10 @@ export const chamberService = {
   },
 
   async setActiveBill(room: Room, bill: Bill): Promise<{ room: Room; bill: Bill }> {
-    const billLegislation = bill.title || bill.bill_number;
+    if (room.status === 'adjourned') throw new Error('Reopen the session before changing the docket.');
+    const billLegislation = bill.bill_number && bill.title && !bill.title.toLowerCase().includes(bill.bill_number.toLowerCase())
+      ? `${bill.bill_number}: ${bill.title}`
+      : (bill.title || bill.bill_number);
 
     if (isSupabaseConfigured && supabase) {
       await supabase
@@ -457,14 +489,30 @@ export const chamberService = {
 
       if (rErr) throw rErr;
 
+      try {
+        const allStored = getStoredBills();
+        const updatedStored = allStored.map((b) => {
+          if (b.room_id !== room.id) return b;
+          if (b.id === bill.id) return { ...b, status: 'active' as const };
+          if (b.status === 'active') return { ...b, status: 'upcoming' as const };
+          return b;
+        });
+        saveStoredBills(updatedStored);
+        saveStoredRooms(getStoredRooms().map((r) => (r.id === room.id ? (updatedRoom as Room) : r)));
+      } catch {
+        // safe fallback
+      }
+
       return { room: updatedRoom as Room, bill: updatedBill as Bill };
     } else {
-      const bills = getStoredBills(room.id).map((b) => {
+      const allStored = getStoredBills();
+      const updatedStored = allStored.map((b) => {
+        if (b.room_id !== room.id) return b;
         if (b.id === bill.id) return { ...b, status: 'active' as const };
         if (b.status === 'active') return { ...b, status: 'upcoming' as const };
         return b;
       });
-      saveStoredBills(bills);
+      saveStoredBills(updatedStored);
 
       const updatedRoom: Room = {
         ...room,
@@ -479,6 +527,7 @@ export const chamberService = {
         timer_mode: 'speech',
         timer_updated_at: new Date().toISOString(),
       };
+      updatedRoom.floor_intervals = trackFloorIntervals(room, updatedRoom, new Date().toISOString());
       saveStoredRooms(getStoredRooms().map((r) => (r.id === room.id ? updatedRoom : r)));
 
       return { room: updatedRoom, bill: { ...bill, status: 'active' } };
@@ -492,7 +541,7 @@ export const chamberService = {
   // ==========================================
   // REPRESENTATIVES & PRESENCE MANAGEMENT
   // ==========================================
-  async getRepresentatives(roomId: string): Promise<Representative[]> {
+  async getRepresentatives(roomId: string, strict = false): Promise<Representative[]> {
     if (isSupabaseConfigured && supabase) {
       const { data, error } = await supabase
         .from('representatives')
@@ -502,6 +551,7 @@ export const chamberService = {
 
       if (error) {
         console.error('Error fetching representatives:', error);
+        if (strict) throw error;
         return [];
       }
       return (data || []) as Representative[];
@@ -700,7 +750,8 @@ export const chamberService = {
     nays: number,
     abstains: number = 0,
     thresholdType: 'one_third' | 'majority' | 'two_thirds',
-    passed: boolean
+    passed: boolean,
+    billId?: string | null
   ): Promise<RoundEvent> {
     const totalVotes = ayes + nays;
     const requiredThreshold = thresholdType === 'one_third'
@@ -710,15 +761,19 @@ export const chamberService = {
       passed ? 'PASSED / ADOPTED' : 'FAILED'
     }`;
 
-    return this.logCustomEvent(roomId, '00000000-0000-0000-0000-000000000000', 'motion_vote', description);
+    return this.logCustomEvent(roomId, '00000000-0000-0000-0000-000000000000', 'motion_vote', description, billId);
   },
 
   async logCustomEvent(
     roomId: string,
     representativeId: string,
     eventType: EventType,
-    description: string
+    description: string,
+    billId?: string | null
   ): Promise<RoundEvent> {
+    const isMotion = eventType === 'motion_vote';
+    const fallbackRepName = isMotion ? 'Motion Vote' : 'Chamber Action';
+
     if (isSupabaseConfigured && supabase) {
       const validRepId = representativeId && representativeId !== '00000000-0000-0000-0000-000000000000'
         ? representativeId
@@ -729,33 +784,71 @@ export const chamberService = {
         event_type: eventType,
         sequence_number: 0,
         legislation: description,
+        bill_id: billId || null,
       };
       if (validRepId) {
         insertPayload.representative_id = validRepId;
       }
 
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('round_events')
         .insert(insertPayload)
         .select()
         .single();
 
+      // If inserting without representative_id failed due to not-null constraint on older database schemas,
+      // fallback to using any representative ID from the room so the row still saves to the ledger
+      if (error && !validRepId) {
+        try {
+          const { data: anyRep } = await supabase
+            .from('representatives')
+            .select('id')
+            .eq('room_id', roomId)
+            .limit(1);
+
+          if (anyRep && anyRep.length > 0) {
+            insertPayload.representative_id = anyRep[0].id;
+            const retry = await supabase
+              .from('round_events')
+              .insert(insertPayload)
+              .select()
+              .single();
+
+            if (!retry.error && retry.data) {
+              data = retry.data;
+              error = null;
+            }
+          }
+        } catch (repErr) {
+          console.warn('Fallback representative query error:', repErr);
+        }
+      }
+
       if (error) {
         console.warn('logCustomEvent error:', error);
-        return {
-          id: 'event_' + Math.random().toString(36).substring(2, 9),
-          room_id: roomId,
-          representative_id: representativeId,
-          event_type: eventType,
-          sequence_number: 0,
-          legislation: description,
-          created_at: new Date().toISOString(),
-          representative_name: 'Chamber Action',
-        };
       }
+
+      const eventResult: RoundEvent = (data as RoundEvent) || {
+        id: 'event_' + Math.random().toString(36).substring(2, 9),
+        room_id: roomId,
+        representative_id: validRepId || '00000000-0000-0000-0000-000000000000',
+        event_type: eventType,
+        sequence_number: 0,
+        legislation: description,
+        bill_id: billId || null,
+        created_at: new Date().toISOString(),
+        representative_name: fallbackRepName,
+      };
+
+      // Always persist to local storage & broadcast to other tabs/competitor boards immediately
+      saveStoredEvents([
+        eventResult,
+        ...getStoredEvents(roomId).filter((e) => e.id !== eventResult.id),
+      ]);
+
       return {
-        ...(data as RoundEvent),
-        representative_name: 'Chamber Action',
+        ...eventResult,
+        representative_name: fallbackRepName,
       };
     } else {
       const newEvent: RoundEvent = {
@@ -765,8 +858,9 @@ export const chamberService = {
         event_type: eventType,
         sequence_number: 0,
         legislation: description,
+        bill_id: billId || null,
         created_at: new Date().toISOString(),
-        representative_name: 'Chamber Action',
+        representative_name: fallbackRepName,
       };
       saveStoredEvents([newEvent, ...getStoredEvents(roomId)]);
       return newEvent;
@@ -942,128 +1036,328 @@ export const chamberService = {
     }
   },
 
-  // Undo Last Call
-  async undoLastFloorAction(roomId: string): Promise<RoundEvent | null> {
+  // Delete Floor Action from Audit Log and undo its consequences
+  async deleteFloorAction(roomId: string, eventId: string): Promise<RoundEvent | null> {
     if (isSupabaseConfigured && supabase) {
-      // 1. Fetch latest event
-      const { data: latestEvent, error: fetchErr } = await supabase
+      // 1. Fetch target event
+      const { data: targetEvent, error: fetchErr } = await supabase
+        .from('round_events')
+        .select('*')
+        .eq('id', eventId)
+        .eq('room_id', roomId)
+        .maybeSingle();
+
+      if (fetchErr || !targetEvent) return null;
+
+      // 2. Fetch all remaining events to accurately recalculate state
+      const { data: allPastEvents } = await supabase
         .from('round_events')
         .select('*')
         .eq('room_id', roomId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .neq('id', eventId)
+        .order('created_at', { ascending: false });
 
-      if (fetchErr || !latestEvent) return null;
+      const remainingEvents = allPastEvents || [];
 
-      // 2. Fetch Representative if valid rep
-      if (latestEvent.representative_id && latestEvent.representative_id !== '00000000-0000-0000-0000-000000000000') {
-        const { data: rep } = await supabase
+      // 3. Roll back Representative counts if this was a debater action
+      if (targetEvent.representative_id && targetEvent.representative_id !== '00000000-0000-0000-0000-000000000000') {
+        const repEvents = remainingEvents.filter((e) => e.representative_id === targetEvent.representative_id);
+        const repSpeeches = repEvents.filter((e) => e.event_type.startsWith('speech_'));
+        const repQuestions = repEvents.filter((e) => e.event_type === 'question');
+
+        await supabase
           .from('representatives')
-          .select('*')
-          .eq('id', latestEvent.representative_id)
-          .maybeSingle();
-
-        if (rep) {
-          const isSpeech = latestEvent.event_type.startsWith('speech_');
-
-          const { data: pastEvents } = await supabase
-            .from('round_events')
-            .select('*')
-            .eq('representative_id', rep.id)
-            .neq('id', latestEvent.id)
-            .order('created_at', { ascending: false });
-
-          let prevSpeechOrder = 0;
-          let prevQuestionOrder = 0;
-
-          if (pastEvents) {
-            const priorSpeech = pastEvents.find((e) => e.event_type.startsWith('speech_'));
-            if (priorSpeech) prevSpeechOrder = priorSpeech.sequence_number;
-
-            const priorQ = pastEvents.find((e) => e.event_type === 'question');
-            if (priorQ) prevQuestionOrder = priorQ.sequence_number;
-          }
-
-          await supabase
-            .from('representatives')
-            .update({
-              speeches_count: isSpeech ? Math.max(0, rep.speeches_count - 1) : rep.speeches_count,
-              last_speech_order: isSpeech ? prevSpeechOrder : rep.last_speech_order,
-              questions_count: !isSpeech ? Math.max(0, rep.questions_count - 1) : rep.questions_count,
-              last_question_order: !isSpeech ? prevQuestionOrder : rep.last_question_order,
-            })
-            .eq('id', rep.id);
-        }
+          .update({
+            speeches_count: repSpeeches.length,
+            last_speech_order: repSpeeches.length > 0 ? repSpeeches[0].sequence_number : 0,
+            questions_count: repQuestions.length,
+            last_question_order: repQuestions.length > 0 ? repQuestions[0].sequence_number : 0,
+          })
+          .eq('id', targetEvent.representative_id);
       }
 
-      // 3. Roll back bill speech count if applicable
-      if (latestEvent.bill_id && latestEvent.event_type.startsWith('speech_')) {
-        const { data: billData } = await supabase
+      // 4. Roll back bill speech count if applicable
+      if (targetEvent.bill_id && targetEvent.event_type.startsWith('speech_')) {
+        const billSpeechEvents = remainingEvents.filter(
+          (e) => e.bill_id === targetEvent.bill_id && e.event_type.startsWith('speech_')
+        );
+        await supabase
           .from('bills')
-          .select('speech_count')
-          .eq('id', latestEvent.bill_id)
-          .single();
+          .update({ speech_count: billSpeechEvents.length })
+          .eq('id', targetEvent.bill_id);
+      }
 
-        if (billData) {
-          await supabase
-            .from('bills')
-            .update({ speech_count: Math.max(0, billData.speech_count - 1) })
-            .eq('id', latestEvent.bill_id);
+      // 5. Roll back Room state (speaker, speech side, sequences, motions)
+      const isSpeech = targetEvent.event_type.startsWith('speech_');
+      const isMotion = targetEvent.event_type === 'motion_vote' || targetEvent.event_type === 'amendment_action';
+      const priorSpeech = remainingEvents.find((e) => e.event_type.startsWith('speech_'));
+      const priorQ = remainingEvents.find((e) => e.event_type === 'question');
+
+      let newLastSide: Room['last_speech_side'] = null;
+      if (priorSpeech) {
+        if (priorSpeech.event_type === 'speech_neg') newLastSide = 'neg';
+        else if (priorSpeech.event_type === 'speech_author') newLastSide = 'author';
+        else if (priorSpeech.event_type === 'speech_sponsor') newLastSide = 'sponsor';
+        else newLastSide = 'aff';
+      }
+
+      const { data: currentRoom } = await supabase
+        .from('rooms')
+        .select('*')
+        .eq('id', roomId)
+        .single();
+
+      const roomUpdates: Partial<Room> = {
+        last_speech_side: newLastSide,
+        global_speech_sequence: priorSpeech ? priorSpeech.sequence_number : 0,
+        global_question_sequence: priorQ ? priorQ.sequence_number : 0,
+      };
+
+      if (isSpeech && currentRoom?.current_speaker_id === targetEvent.representative_id) {
+        roomUpdates.current_speaker_id = null;
+        roomUpdates.timer_status = 'reset';
+        roomUpdates.timer_remaining_seconds = 190;
+        roomUpdates.timer_duration = 190;
+        roomUpdates.timer_mode = 'speech';
+      }
+
+      if (isMotion) {
+        const text = (targetEvent.legislation || '').toLowerCase();
+        // Undo Recess
+        if (text.includes('recess') && currentRoom?.status === 'recess') {
+          roomUpdates.status = 'in_session';
+        }
+        // Undo Adjourn
+        if (text.includes('adjourn') && currentRoom?.status === 'adjourned') {
+          roomUpdates.status = 'in_session';
+          roomUpdates.adjourned_at = null;
+        }
+        // Undo Table
+        if (text.includes('table') && targetEvent.bill_id) {
+          await supabase.from('bills').update({ status: 'active' }).eq('id', targetEvent.bill_id);
+          roomUpdates.active_bill_id = targetEvent.bill_id;
+          const { data: billData } = await supabase.from('bills').select('*').eq('id', targetEvent.bill_id).single();
+          if (billData) {
+            roomUpdates.current_legislation = billData.title || billData.bill_number;
+          }
+        }
+        // Undo Bill Passage / Bill Conclusion Vote
+        if ((text.includes('passage') || text.includes('vote on')) && targetEvent.bill_id) {
+          if (currentRoom?.active_bill_id && currentRoom.active_bill_id !== targetEvent.bill_id) {
+            await supabase.from('bills').update({ status: 'upcoming' }).eq('id', currentRoom.active_bill_id);
+          }
+          await supabase.from('bills').update({ status: 'active' }).eq('id', targetEvent.bill_id);
+          roomUpdates.active_bill_id = targetEvent.bill_id;
+          const { data: billData } = await supabase.from('bills').select('*').eq('id', targetEvent.bill_id).single();
+          if (billData) {
+            roomUpdates.current_legislation = billData.title || billData.bill_number;
+          }
         }
       }
 
-      // 4. Delete latest round event
-      await supabase.from('round_events').delete().eq('id', latestEvent.id);
-
-      return latestEvent as RoundEvent;
-    } else {
-      // Local fallback
-      const allEvents = getStoredEvents(roomId).sort(
-        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-      );
-      if (allEvents.length === 0) return null;
-
-      const latestEvent = allEvents[0];
-      const remaining = allEvents.slice(1);
-      saveStoredEvents(remaining);
-
-      const reps = getStoredReps(roomId);
-      const rep = reps.find((r) => r.id === latestEvent.representative_id);
-      if (rep) {
-        const isSpeech = latestEvent.event_type.startsWith('speech_');
-        const past = remaining.filter((e) => e.representative_id === rep.id);
-        const priorSpeech = past.find((e) => e.event_type.startsWith('speech_'));
-        const priorQ = past.find((e) => e.event_type === 'question');
-
-        const updatedRep: Representative = {
-          ...rep,
-          speeches_count: isSpeech ? Math.max(0, rep.speeches_count - 1) : rep.speeches_count,
-          last_speech_order: isSpeech ? (priorSpeech ? priorSpeech.sequence_number : 0) : rep.last_speech_order,
-          questions_count: !isSpeech ? Math.max(0, rep.questions_count - 1) : rep.questions_count,
-          last_question_order: !isSpeech ? (priorQ ? priorQ.sequence_number : 0) : rep.last_question_order,
+      // Check amendment rollback
+      if (currentRoom?.active_amendment && isSpeech) {
+        const amdSpeeches = remainingEvents.filter(
+          (e) => e.event_type.startsWith('speech_') && e.legislation?.startsWith('[Amendment')
+        );
+        const priorAmdSpeech = amdSpeeches[0];
+        roomUpdates.active_amendment = {
+          ...currentRoom.active_amendment,
+          speeches_count: amdSpeeches.length,
+          last_speech_side: priorAmdSpeech
+            ? (priorAmdSpeech.event_type === 'speech_neg' ? 'neg' : 'aff')
+            : null,
         };
-
-        saveStoredReps(reps.map((r) => (r.id === rep.id ? updatedRep : r)));
       }
 
-      if (latestEvent.bill_id && latestEvent.event_type.startsWith('speech_')) {
-        const bills = getStoredBills(roomId);
-        const bill = bills.find((b) => b.id === latestEvent.bill_id);
-        if (bill) {
-          saveStoredBills(
-            bills.map((b) =>
-              b.id === bill.id ? { ...b, speech_count: Math.max(0, b.speech_count - 1) } : b
+      await supabase.from('rooms').update(roomUpdates).eq('id', roomId);
+      await supabase.from('round_events').delete().eq('id', eventId);
+
+      // Local storage cache sync
+      try {
+        saveStoredEvents(remainingEvents);
+        if (targetEvent.representative_id) {
+          const reps = getStoredReps(roomId);
+          const repEvents = remainingEvents.filter((e) => e.representative_id === targetEvent.representative_id);
+          const repSpeeches = repEvents.filter((e) => e.event_type.startsWith('speech_'));
+          const repQuestions = repEvents.filter((e) => e.event_type === 'question');
+          saveStoredReps(
+            reps.map((r) =>
+              r.id === targetEvent.representative_id
+                ? {
+                    ...r,
+                    speeches_count: repSpeeches.length,
+                    last_speech_order: repSpeeches.length > 0 ? repSpeeches[0].sequence_number : 0,
+                    questions_count: repQuestions.length,
+                    last_question_order: repQuestions.length > 0 ? repQuestions[0].sequence_number : 0,
+                  }
+                : r
             )
           );
         }
+      } catch {
+        // safe fallback
       }
 
-      return latestEvent;
+      return targetEvent as RoundEvent;
+    } else {
+      // Local fallback
+      const allEvents = getStoredEvents(roomId);
+      const targetEvent = allEvents.find((e) => e.id === eventId);
+      if (!targetEvent) return null;
+
+      const remainingEvents = allEvents.filter((e) => e.id !== eventId);
+      saveStoredEvents(remainingEvents);
+
+      // Representative
+      if (
+        targetEvent.representative_id &&
+        targetEvent.representative_id !== '00000000-0000-0000-0000-000000000000'
+      ) {
+        const reps = getStoredReps(roomId);
+        const repEvents = remainingEvents.filter((e) => e.representative_id === targetEvent.representative_id);
+        const repSpeeches = repEvents.filter((e) => e.event_type.startsWith('speech_'));
+        const repQuestions = repEvents.filter((e) => e.event_type === 'question');
+
+        saveStoredReps(
+          reps.map((r) =>
+            r.id === targetEvent.representative_id
+              ? {
+                  ...r,
+                  speeches_count: repSpeeches.length,
+                  last_speech_order: repSpeeches.length > 0 ? repSpeeches[0].sequence_number : 0,
+                  questions_count: repQuestions.length,
+                  last_question_order: repQuestions.length > 0 ? repQuestions[0].sequence_number : 0,
+                }
+              : r
+          )
+        );
+      }
+
+      // Bill
+      if (targetEvent.bill_id && targetEvent.event_type.startsWith('speech_')) {
+        const bills = getStoredBills(roomId);
+        const billSpeechEvents = remainingEvents.filter(
+          (e) => e.bill_id === targetEvent.bill_id && e.event_type.startsWith('speech_')
+        );
+        saveStoredBills(
+          bills.map((b) =>
+            b.id === targetEvent.bill_id ? { ...b, speech_count: billSpeechEvents.length } : b
+          )
+        );
+      }
+
+      // Room
+      const isMotion = targetEvent.event_type === 'motion_vote' || targetEvent.event_type === 'amendment_action';
+      const isSpeech = targetEvent.event_type.startsWith('speech_');
+      const priorSpeech = remainingEvents.find((e) => e.event_type.startsWith('speech_'));
+      const priorQ = remainingEvents.find((e) => e.event_type === 'question');
+
+      let newLastSide: Room['last_speech_side'] = null;
+      if (priorSpeech) {
+        if (priorSpeech.event_type === 'speech_neg') newLastSide = 'neg';
+        else if (priorSpeech.event_type === 'speech_author') newLastSide = 'author';
+        else if (priorSpeech.event_type === 'speech_sponsor') newLastSide = 'sponsor';
+        else newLastSide = 'aff';
+      }
+
+      const rooms = getStoredRooms();
+      const thisRoom = rooms.find((r) => r.id === roomId);
+      if (thisRoom) {
+        const roomUpdates: Partial<Room> = {
+          last_speech_side: newLastSide,
+          global_speech_sequence: priorSpeech ? priorSpeech.sequence_number : 0,
+          global_question_sequence: priorQ ? priorQ.sequence_number : 0,
+        };
+
+        if (isSpeech && thisRoom.current_speaker_id === targetEvent.representative_id) {
+          roomUpdates.current_speaker_id = null;
+          roomUpdates.timer_status = 'reset';
+          roomUpdates.timer_remaining_seconds = 190;
+          roomUpdates.timer_duration = 190;
+          roomUpdates.timer_mode = 'speech';
+        }
+
+        if (isMotion) {
+          const text = (targetEvent.legislation || '').toLowerCase();
+          if (text.includes('recess') && thisRoom.status === 'recess') {
+            roomUpdates.status = 'in_session';
+          }
+          if (text.includes('adjourn') && thisRoom.status === 'adjourned') {
+            roomUpdates.status = 'in_session';
+            roomUpdates.adjourned_at = null;
+          }
+          if (text.includes('table') && targetEvent.bill_id) {
+            const bills = getStoredBills(roomId);
+            saveStoredBills(bills.map((b) => (b.id === targetEvent.bill_id ? { ...b, status: 'active' } : b)));
+            roomUpdates.active_bill_id = targetEvent.bill_id;
+            const targetBill = bills.find((b) => b.id === targetEvent.bill_id);
+            if (targetBill) roomUpdates.current_legislation = targetBill.title || targetBill.bill_number;
+          }
+          if ((text.includes('passage') || text.includes('vote on')) && targetEvent.bill_id) {
+            const bills = getStoredBills(roomId);
+            saveStoredBills(
+              bills.map((b) => {
+                if (b.id === targetEvent.bill_id) return { ...b, status: 'active' };
+                if (b.id === thisRoom.active_bill_id) return { ...b, status: 'upcoming' };
+                return b;
+              })
+            );
+            roomUpdates.active_bill_id = targetEvent.bill_id;
+            const targetBill = bills.find((b) => b.id === targetEvent.bill_id);
+            if (targetBill) roomUpdates.current_legislation = targetBill.title || targetBill.bill_number;
+          }
+        }
+
+        let updatedAmd = thisRoom.active_amendment;
+        if (updatedAmd && isSpeech) {
+          const amdSpeeches = remainingEvents.filter(
+            (e) => e.event_type.startsWith('speech_') && e.legislation?.startsWith('[Amendment')
+          );
+          const priorAmdSpeech = amdSpeeches[0];
+          updatedAmd = {
+            ...updatedAmd,
+            speeches_count: amdSpeeches.length,
+            last_speech_side: priorAmdSpeech
+              ? (priorAmdSpeech.event_type === 'speech_neg' ? 'neg' : 'aff')
+              : null,
+          };
+          roomUpdates.active_amendment = updatedAmd;
+        }
+
+        const updatedRoom: Room = {
+          ...thisRoom,
+          ...roomUpdates,
+        };
+        saveStoredRooms(rooms.map((r) => (r.id === roomId ? updatedRoom : r)));
+      }
+
+      return targetEvent;
     }
   },
 
+  // Undo Last Call (calls deleteFloorAction on the latest event)
+  async undoLastFloorAction(roomId: string): Promise<RoundEvent | null> {
+    const events = isSupabaseConfigured && supabase
+      ? (await supabase.from('round_events').select('id').eq('room_id', roomId).order('created_at', { ascending: false }).limit(1)).data
+      : getStoredEvents(roomId).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    if (!events || events.length === 0) return null;
+    return this.deleteFloorAction(roomId, events[0].id);
+  },
+
   // Get Round Events (Audit Ledger)
+  async getAllRoundEvents(roomId: string): Promise<RoundEvent[]> {
+    if (!isSupabaseConfigured || !supabase) return getStoredEvents(roomId);
+    const events: RoundEvent[] = [];
+    for (let from = 0; ; from += 500) {
+      const { data, error } = await supabase.from('round_events').select('*').eq('room_id', roomId)
+        .order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, from + 499);
+      if (error) throw error;
+      events.push(...(data as RoundEvent[]));
+      if (data.length < 500) return events;
+    }
+  },
+
   async getRoundEvents(roomId: string, limit = 50): Promise<RoundEvent[]> {
     if (isSupabaseConfigured && supabase) {
       const { data, error } = await supabase
@@ -1080,17 +1374,29 @@ export const chamberService = {
         .limit(limit);
 
       if (error) {
-        console.error('Error fetching round events:', error);
-        return [];
+        console.error('Error fetching round events from Supabase:', error);
       }
 
-      return (data || []).map((row: any) => ({
+      const dbEvents: RoundEvent[] = (data || []).map((row: any) => ({
         ...row,
-        representative_name: row.representative_id === '00000000-0000-0000-0000-000000000000'
+        representative_name: row.event_type === 'motion_vote'
+          ? 'Motion Vote'
+          : row.representative_id === '00000000-0000-0000-0000-000000000000' || !row.representative_id
           ? 'Chamber Action'
           : row.representatives?.name || 'Unknown',
-        representative_school: row.representatives?.school || '',
+        representative_school: row.event_type === 'motion_vote' ? '' : row.representatives?.school || '',
       })) as RoundEvent[];
+
+      // Merge locally stored events (e.g. motions logged locally or offline)
+      const localEvents = getStoredEvents(roomId);
+      const dbIds = new Set(dbEvents.map((e) => e.id));
+      const missingLocal = localEvents.filter((e) => !dbIds.has(e.id));
+
+      const combined = [...missingLocal, ...dbEvents].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+
+      return combined.slice(0, limit);
     } else {
       const events = getStoredEvents(roomId).sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
@@ -1100,10 +1406,12 @@ export const chamberService = {
         const found = reps.find((r) => r.id === e.representative_id);
         return {
           ...e,
-          representative_name: e.representative_id === '00000000-0000-0000-0000-000000000000'
+          representative_name: e.event_type === 'motion_vote'
+            ? 'Motion Vote'
+            : e.representative_id === '00000000-0000-0000-0000-000000000000' || !e.representative_id
             ? 'Chamber Action'
             : found?.name || 'Unknown',
-          representative_school: found?.school || '',
+          representative_school: e.event_type === 'motion_vote' ? '' : found?.school || '',
         };
       });
     }

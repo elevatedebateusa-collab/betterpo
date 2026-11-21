@@ -21,7 +21,7 @@ export const BetterPOLogoSvg: React.FC<{
     >
       <defs>
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=JetBrains+Mono:wght@700;800&display=swap');
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap');
 
           /*
             Precision Logo Choreography:
