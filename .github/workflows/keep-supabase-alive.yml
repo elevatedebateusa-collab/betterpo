@@ -11,6 +11,6 @@ jobs:
     steps:
       - name: Query Supabase REST API
         run: |
-          curl -f -s -X GET "${{ secrets.VITE_SUPABASE_URL }}/rest/v1/platform_metrics?select=*&limit=1" \
-            -H "apikey: ${{ secrets.VITE_SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.VITE_SUPABASE_ANON_KEY }}"
+          curl -f -s -S -X GET "${{ secrets.URL }}/rest/v1/platform_metrics?select=*&limit=1" \
+            -H "apikey: ${{ secrets.KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.KEY }}"
