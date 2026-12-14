@@ -7,11 +7,7 @@ export const ContentNavbar: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
 
-  const navLinks = [
-    { path: '/guide', label: 'Precedence & Recency Guide' },
-    { path: '/script', label: 'PO Script & Motions' },
-    { path: '/about', label: 'Why BetterPO' },
-  ];
+  const navLinks: { path: string; label: string }[] = [];
 
   return (
     <header className="w-full h-16 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/80 dark:bg-[#0c0c0c]/80 backdrop-blur-md sticky top-0 z-40 transition-colors">

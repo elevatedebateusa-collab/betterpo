@@ -16,8 +16,7 @@ import { chamberService } from '../lib/chamberService';
 import { 
   supabase,
   isSupabaseConfigured,
-  subscribeToLocalSync,
-  calculateCurrentTimer
+  subscribeToLocalSync
 } from '../lib/supabase';
 import type { 
   Room, 
@@ -56,10 +55,7 @@ export const SpectatorBoard: React.FC = () => {
   const [isLedgerOpen, setIsLedgerOpen] = useState<boolean>(false);
   const [ledgerSearch, setLedgerSearch] = useState<string>('');
 
-  // Synchronized Timer State (Listening to PO broadcast)
-  const [timerSecondsLeft, setTimerSecondsLeft] = useState<number>(190);
-  const [timerDuration, setTimerDuration] = useState<number>(190);
-  const [timerIsRunning, setTimerIsRunning] = useState<boolean>(false);
+  // Synchronized Floor Mode State (Listening to PO broadcast)
   const [timerMode, setTimerMode] = useState<TimerMode>('speech');
   const [timerQuestionerName, setTimerQuestionerName] = useState<string | null>(null);
   const activeQuestionerName = timerQuestionerName;
@@ -78,13 +74,7 @@ export const SpectatorBoard: React.FC = () => {
         return;
       }
       setRoom(roomData);
-
-      // Compute local timer countdown from timer_updated_at snapshot
-      const timer = calculateCurrentTimer(roomData);
-      setTimerSecondsLeft(timer.secondsLeft);
-      setTimerDuration(timer.duration);
-      setTimerIsRunning(timer.isRunning);
-      setTimerMode(timer.mode);
+      setTimerMode(roomData.timer_mode || 'speech');
 
       const [reps, roomBills, events] = await Promise.all([
         chamberService.getRepresentatives(roomData.id),
@@ -144,9 +134,6 @@ export const SpectatorBoard: React.FC = () => {
       } else if (msg.type === 'TIMER_BROADCAST') {
         const data = msg.data as TimerBroadcastPayload;
         if (data && data.room_code === code) {
-          setTimerSecondsLeft(data.seconds_left);
-          setTimerDuration(data.duration);
-          setTimerIsRunning(data.is_running);
           setTimerMode(data.mode);
           if (data.mode !== 'question' && data.mode !== 'dq') {
             setTimerQuestionerName(null);
@@ -188,9 +175,6 @@ export const SpectatorBoard: React.FC = () => {
         .on('broadcast', { event: 'timer_ping' }, ({ payload }: { payload: any }) => {
           const data = payload as TimerBroadcastPayload;
           if (data && data.room_code === code) {
-            setTimerSecondsLeft(data.seconds_left);
-            setTimerDuration(data.duration);
-            setTimerIsRunning(data.is_running);
             setTimerMode(data.mode);
             if (data.mode !== 'question' && data.mode !== 'dq') {
               setTimerQuestionerName(null);
@@ -228,15 +212,6 @@ export const SpectatorBoard: React.FC = () => {
       }
     };
   }, [code, refreshData]);
-
-  // Local 1-second countdown ticking smoothly between 4s poll fetches
-  useEffect(() => {
-    if (!timerIsRunning || room?.status === 'adjourned') return;
-    const tick = setInterval(() => {
-      setTimerSecondsLeft((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(tick);
-  }, [timerIsRunning, room?.status]);
 
   // Handle claiming a senator identity
   const handleClaimSenator = (id: string | null) => {
@@ -340,29 +315,6 @@ export const SpectatorBoard: React.FC = () => {
     if (!claimedSenator) return 0;
     return sortedLadder.findIndex((r) => r.id === claimedSenator.id);
   }, [claimedSenator, sortedLadder]);
-
-  // Format Timer Countdown (Competitor view is always a countdown timer)
-  const displayTimerSeconds = timerSecondsLeft;
-
-  const formatTimerClock = (totalSecs: number) => {
-    const isNegative = totalSecs < 0;
-    const absSecs = Math.abs(totalSecs);
-    const m = Math.floor(absSecs / 60);
-    const s = absSecs % 60;
-    const prefix = isNegative ? '-' : '';
-    return `${prefix}${m}:${s.toString().padStart(2, '0')}`;
-  };
-
-  // Timer Status Evaluation
-  const isGracePeriod = (timerMode === 'question' || timerMode === 'dq')
-    ? (timerSecondsLeft <= 5 && timerSecondsLeft > 0)
-    : isRecess
-    ? (timerSecondsLeft <= 30 && timerSecondsLeft > 0)
-    : timerDuration === 190
-    ? (timerSecondsLeft <= 10 && timerSecondsLeft > 0)
-    : (timerSecondsLeft <= 10 && timerSecondsLeft > 0);
-
-  const isExpired = timerSecondsLeft <= 0;
 
   if (loading) {
     return (
@@ -508,11 +460,11 @@ export const SpectatorBoard: React.FC = () => {
             </div>
           )}
 
-          {/* Middle Row: Speech Status & Live Synchronized Timer HUD / Full Recess Floor Indicator */}
+          {/* Middle Row: Speech Status / Full Recess Floor Indicator */}
           {room.status === 'adjourned' ? (
             <div className="rounded-lg bg-[#181818] border border-white/[0.07] p-8 text-center">
               <h2 className="text-2xl font-bold text-white">Session Adjourned</h2>
-              <p className="text-sm text-[#B3B3B3] mt-2">Floor activity is closed. All timers are paused.</p>
+              <p className="text-sm text-[#B3B3B3] mt-2">Floor activity is closed.</p>
               {room.adjourned_at && <p className="text-xs text-[#B3B3B3] mt-2">{new Date(room.adjourned_at).toLocaleString()}</p>}
             </div>
           ) : isRecess ? (
@@ -523,28 +475,6 @@ export const SpectatorBoard: React.FC = () => {
               {/* Status Header Badge */}
               <div className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold uppercase tracking-wider shadow-sm z-10">
                 <span>Chamber In Recess</span>
-              </div>
-
-              {/* Giant Countdown Clock */}
-              <div className="space-y-1.5 z-10">
-                <div
-                  className={`font-mono tabular-nums font-black text-6xl sm:text-8xl tracking-tight leading-none ${
-                    isExpired
-                      ? 'text-rose-400 animate-pulse'
-                      : isGracePeriod
-                      ? 'text-amber-400 animate-pulse'
-                      : 'text-white'
-                  }`}
-                >
-                  {formatTimerClock(displayTimerSeconds)}
-                </div>
-                <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#B3B3B3]">
-                  {isExpired
-                    ? 'Recess Expired • Returning to Order'
-                    : isGracePeriod
-                    ? 'Recess Ending Soon • Returning to Order'
-                    : 'Recess Remaining'}
-                </div>
               </div>
 
               {/* Floor Status Explanation */}
@@ -558,10 +488,7 @@ export const SpectatorBoard: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            
-            {/* Left Box (col-span-7): Active Speaker & Questioning Status */}
-            <div className="md:col-span-7 space-y-2.5">
+            <div className="w-full space-y-2.5">
               {displaySpeaker ? (
                 <div className="p-4 sm:p-5 rounded-lg bg-[#181818] border-0 flex flex-col justify-center min-h-[96px] space-y-1 shadow-sm">
                   <h4 className="font-bold text-white text-lg sm:text-xl leading-snug">
@@ -585,21 +512,14 @@ export const SpectatorBoard: React.FC = () => {
                 </div>
               )}
 
-              {/* Popup under whoever spoke showing who is questioning them and their remaining time */}
+              {/* Popup under whoever spoke showing who is questioning them */}
               {isBeingQuestioned && (
-                <div className={`animate-fade-in p-3.5 sm:p-4 rounded-lg bg-[#242424] border text-white shadow-sm flex items-center justify-between gap-3 ${
-                  isExpired ? 'border-rose-500/60 ring-1 ring-rose-500/30' : 'border-sky-500/40'
-                }`}>
+                <div className="animate-fade-in p-3.5 sm:p-4 rounded-lg bg-[#242424] border border-sky-500/40 text-white shadow-sm flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-sky-400">
                         Being Questioned By
                       </span>
-                      {isExpired && (
-                        <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-rose-500/20 text-rose-400 uppercase tracking-wider">
-                          Time Expired
-                        </span>
-                      )}
                     </div>
                     <div className="font-bold text-base sm:text-lg text-white truncate">
                       {activeQuestionerName ? (
@@ -609,37 +529,9 @@ export const SpectatorBoard: React.FC = () => {
                       )}
                     </div>
                   </div>
-
-                  <div className="shrink-0 text-right">
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-sky-400">
-                      Question Time
-                    </div>
-                    <div className={`font-mono tabular-nums font-black text-xl sm:text-2xl tracking-tight leading-none mt-0.5 ${
-                      isExpired ? 'text-rose-400' : 'text-sky-300'
-                    }`}>
-                      {formatTimerClock(timerSecondsLeft)}
-                    </div>
-                  </div>
                 </div>
               )}
             </div>
-
-            {/* Right Box (col-span-5): Live Synchronized Timer HUD */}
-            <div className={`md:col-span-5 p-4 sm:p-5 rounded-lg border flex flex-col items-center justify-center text-center transition-all min-h-[96px] shadow-sm ${
-              isExpired
-                ? 'bg-rose-950/40 border-rose-500/50 text-rose-300 animate-pulse'
-                : isGracePeriod
-                ? 'bg-amber-950/40 border-amber-500/50 text-amber-300'
-                : 'bg-[#181818] border-0 text-white'
-            }`}>
-              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#B3B3B3] mb-1">
-                {timerMode === 'speech' ? 'Speech Timer' : `${timerMode.toUpperCase()} Timer`}
-              </div>
-              <div className="font-mono tabular-nums font-black text-5xl sm:text-6xl tracking-tight leading-none">
-                {formatTimerClock(displayTimerSeconds)}
-              </div>
-            </div>
-          </div>
           )}
         </div>
 

@@ -328,13 +328,6 @@ export const ScriptPage: React.FC = () => {
               <span>Launch Free BetterPO Chamber</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
-
-            <Link
-              to="/guide"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-white/15 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 font-bold text-xs sm:text-sm transition-colors"
-            >
-              <span>Read Precedence &amp; Recency Rules</span>
-            </Link>
           </div>
         </section>
 
@@ -343,20 +336,7 @@ export const ScriptPage: React.FC = () => {
           <h3 className="text-sm font-bold uppercase tracking-wider font-mono text-slate-500 dark:text-[#727272]">
             Related Parliamentary Resources
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Link
-              to="/guide"
-              className="p-4 rounded-xl bg-white dark:bg-[#121212] border border-slate-200/80 dark:border-white/[0.08] hover:border-emerald-500/50 transition-colors group"
-            >
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center justify-between">
-                <span>How to Track Precedence and Recency</span>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:translate-x-1 transition-transform" />
-              </h4>
-              <p className="text-xs text-slate-500 dark:text-[#727272] mt-1">
-                The definitive explanation of tie-breaking formulas, speech tracking, and initial recency draws.
-              </p>
-            </Link>
-
+          <div className="grid grid-cols-1 gap-4">
             <Link
               to="/about"
               className="p-4 rounded-xl bg-white dark:bg-[#121212] border border-slate-200/80 dark:border-white/[0.08] hover:border-emerald-500/50 transition-colors group"

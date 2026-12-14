@@ -230,47 +230,6 @@ export const AboutPage: React.FC = () => {
               <span>Launch Free BetterPO Chamber</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
-
-            <Link
-              to="/guide"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-white/15 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 font-bold text-xs sm:text-sm transition-colors"
-            >
-              <span>Read Precedence &amp; Recency Rules</span>
-            </Link>
-          </div>
-        </section>
-
-        {/* Internal Cross-Linking Navigation */}
-        <section className="border-t border-slate-200/80 dark:border-white/[0.08] pt-8 space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-wider font-mono text-slate-500 dark:text-[#727272]">
-            Related Parliamentary Resources
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Link
-              to="/guide"
-              className="p-4 rounded-xl bg-white dark:bg-[#121212] border border-slate-200/80 dark:border-white/[0.08] hover:border-emerald-500/50 transition-colors group"
-            >
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center justify-between">
-                <span>Precedence &amp; Recency Guide</span>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:translate-x-1 transition-transform" />
-              </h4>
-              <p className="text-xs text-slate-500 dark:text-[#727272] mt-1">
-                Understand the exact mathematical tie-breaking formulas and edge cases enforced by BetterPO.
-              </p>
-            </Link>
-
-            <Link
-              to="/script"
-              className="p-4 rounded-xl bg-white dark:bg-[#121212] border border-slate-200/80 dark:border-white/[0.08] hover:border-emerald-500/50 transition-colors group"
-            >
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center justify-between">
-                <span>PO Script &amp; Motions Cheat Sheet</span>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:translate-x-1 transition-transform" />
-              </h4>
-              <p className="text-xs text-slate-500 dark:text-[#727272] mt-1">
-                Standard gavel timings, verbal recognition phrasing, and comprehensive motions cheat sheet.
-              </p>
-            </Link>
           </div>
         </section>
       </main>

@@ -4,9 +4,6 @@ import { ChamberLanding } from './pages/ChamberLanding';
 import { PODashboard } from './pages/PODashboard';
 import { SpectatorBoard } from './pages/SpectatorBoard';
 import { AdminMetricsView } from './pages/AdminMetricsView';
-import { GuidePage } from './pages/GuidePage';
-import { ScriptPage } from './pages/ScriptPage';
-import { AboutPage } from './pages/AboutPage';
 
 // Detect whether BetterPO is running in local preview (e.g. VS Code Live Preview on port 3000),
 // a static server, or file:// URL so it uses HashRouter and avoids basename mismatch / reload loops
@@ -126,11 +123,6 @@ export const App: React.FC = () => {
           {/* Landing, Role Select, Creation & Join */}
           <Route path="/" element={<ChamberLanding />} />
           <Route path="/index.html" element={<ChamberLanding />} />
-
-          {/* High-Intent SEO Content & Educational Guides */}
-          <Route path="/guide" element={<GuidePage />} />
-          <Route path="/script" element={<ScriptPage />} />
-          <Route path="/about" element={<AboutPage />} />
 
           {/* PO Controller View */}
           <Route path="/room/:code/po" element={<PODashboard />} />
